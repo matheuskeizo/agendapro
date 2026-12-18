@@ -1,0 +1,28 @@
+# Maven
+target/
+
+# segredos e configuração local
+.env
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+out/
+
+# VS Code / Eclipse
+.vscode/
+.classpath
+.project
+.settings/
+
+# sistema operacional
+.DS_Store
+Thumbs.db
+
+# logs
+*.log
+
+# front-end (fase 6)
+node_modules/
+dist/
