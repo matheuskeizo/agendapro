@@ -1,0 +1,33 @@
+name: agendapro
+
+# as portas escutam só em 127.0.0.1 e são diferentes das do fintrack (5432, 8025, 1025, 8080),
+# então os dois projetos podem ficar de pé ao mesmo tempo
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: agendapro-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # caixa de entrada falsa pros e-mails (fase 5)
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: agendapro-mailpit
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8026}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1026}:1025"
+
+volumes:
+  postgres_data:
