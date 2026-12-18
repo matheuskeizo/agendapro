@@ -8,8 +8,8 @@ Sistema de agendamentos para salões e clínicas, feito para estudar Java, Sprin
 
 - [x] Fase 0: planejamento e base
 - [x] Fase 1: empresas, usuários e login
-- [ ] Fase 2: cadastros (serviços, profissionais, horários)
-- [ ] Fase 3: agendamento sem conflito
+- [x] Fase 2: cadastros (serviços, profissionais, horários e bloqueios)
+- [ ] Fase 3: clientes e agendamento sem conflito
 - [ ] Fase 4: isolamento entre empresas e auditoria
 - [ ] Fase 5: notificações por e-mail
 - [ ] Fase 6: front-end em React
@@ -63,7 +63,9 @@ mvn verify
 
 Os testes de integração (`*IT`) sobem a aplicação contra um PostgreSQL de verdade em container, então o Docker precisa estar ligado.
 
-## API (Fase 1)
+## API
+
+Fase 1:
 
 | Método e rota | Quem acessa | O que faz |
 | --- | --- | --- |
@@ -72,6 +74,22 @@ Os testes de integração (`*IT`) sobem a aplicação contra um PostgreSQL de ve
 | `GET /me` | Qualquer usuário logado | Mostra quem é você e a sua empresa |
 | `POST /usuarios` | Admin | Cadastra um profissional ou alguém da recepção na própria empresa |
 | `GET /usuarios` | Admin | Lista os usuários da própria empresa (`?pagina=0&tamanho=20`, máximo 100) |
+
+Fase 2 (cadastros). Em toda rota que tem `{profissionalId}`, um profissional de outra empresa responde 404, igual a um id que não existe.
+
+| Método e rota | Quem acessa | O que faz |
+| --- | --- | --- |
+| `POST /servicos` | Admin | Cadastra um serviço (nome, duração em minutos de 5 a 720, preço) |
+| `GET /servicos`, `GET /servicos/{id}` | Qualquer usuário logado | Lista (`?ativo=true`, paginado) e busca |
+| `PUT /servicos/{id}` | Admin | Altera o serviço; `"ativo": false` desativa (não existe apagar) |
+| `POST /profissionais` | Admin | Cadastra um profissional, com ou sem login (`usuarioId` opcional) |
+| `GET /profissionais`, `GET /profissionais/{id}` | Qualquer usuário logado | Lista (`?ativo=true`, paginado) e busca, já com os `servicoIds` |
+| `PUT /profissionais/{id}` | Admin | Altera nome, vínculo com o login e `ativo` |
+| `PUT /profissionais/{id}/servicos` | Admin | Define o conjunto de serviços que o profissional executa |
+| `GET /profissionais/{id}/horarios` | Qualquer usuário logado | Lista os horários de trabalho |
+| `POST`, `DELETE /profissionais/{id}/horarios[/{horarioId}]` | Admin ou o próprio profissional | Cria e remove horários de trabalho |
+| `GET /profissionais/{id}/bloqueios` | Admin, recepção ou o próprio profissional | Lista folgas e ausências |
+| `POST`, `DELETE /profissionais/{id}/bloqueios[/{bloqueioId}]` | Admin ou o próprio profissional | Cria e remove bloqueios |
 
 Um passeio completo pela API:
 
@@ -89,7 +107,30 @@ TOKEN=$(curl -s -X POST localhost:8081/auth/login -H 'Content-Type: application/
 
 # 3. usa o token
 curl -s localhost:8081/me -H "Authorization: Bearer $TOKEN"
+
+# 4. cadastra um serviço e um profissional, e liga os dois (troque os ids pelos que vierem nas respostas)
+curl -s -X POST localhost:8081/servicos -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"nome": "Corte feminino", "duracaoMinutos": 60, "preco": 80.00}'
+curl -s -X POST localhost:8081/profissionais -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"nome": "Bia Lima"}'
+curl -s -X PUT localhost:8081/profissionais/1/servicos -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"servicoIds": [1]}'
+
+# 5. segunda-feira (dia 1) das 9h às 12h, e uma folga em hora de Brasília
+curl -s -X POST localhost:8081/profissionais/1/horarios -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"diaDaSemana": 1, "horaInicio": "09:00", "horaFim": "12:00"}'
+curl -s -X POST localhost:8081/profissionais/1/bloqueios -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"inicio": "2026-12-24T09:00:00-03:00", "fim": "2026-12-24T18:00:00-03:00", "motivo": "Consulta"}'
 ```
+
+### Regras dos cadastros
+
+- **Serviço:** o nome é único dentro da empresa, sem diferenciar maiúsculas de minúsculas ("Corte" e "corte" são o mesmo). Duração de 5 a 720 minutos, preço de 0 para cima com até 2 casas. Não se apaga, só se desativa, porque os agendamentos da Fase 3 vão apontar para ele.
+- **Profissional:** tem registro próprio e login opcional. Quando há `usuarioId`, o usuário precisa ser da mesma empresa, ter papel `PROFISSIONAL` e não estar ligado a outro profissional. Na atualização, mandar `usuarioId` em branco desfaz o vínculo e `ativo` em branco mantém o que já está.
+- **Serviços do profissional:** `PUT .../servicos` define o conjunto inteiro (lista vazia tira todos). Só a diferença é gravada.
+- **Horário de trabalho:** dia da semana de 1 (segunda) a 7 (domingo), horas `HH:mm` na hora local da empresa, início antes do fim. Dois horários do mesmo profissional no mesmo dia não podem se sobrepor, mas podem encostar (09:00 às 12:00 e 12:00 às 14:00). Quem barra é o banco, além da checagem na aplicação. O fim máximo é 23:59, porque `24:00` não existe em `HH:mm`.
+- **Bloqueio:** `inicio` e `fim` precisam do deslocamento de fuso (`-03:00` ou `Z`), são guardados como instantes em UTC e o início vem antes do fim. Bloqueios podem se cruzar. O conflito com agendamentos já marcados só passa a valer na Fase 3, quando os agendamentos existirem.
+- **Só a própria agenda:** o profissional cria e apaga horários e bloqueios apenas do registro ligado ao seu login. Em agenda de colega, 403. Em agenda de profissional sem login, só o admin.
 
 ### Como o login funciona
 
@@ -98,7 +139,7 @@ curl -s localhost:8081/me -H "Authorization: Bearer $TOKEN"
 - A senha é guardada só como hash BCrypt, e o BCrypt só lê 72 bytes, então senhas maiores são recusadas no cadastro.
 - O token dura 1 hora e leva o id do usuário (`sub`), a empresa (`empresa`) e o papel (`papel`). Os controllers pegam a empresa sempre do token, nunca do corpo nem da URL.
 - Empresa inexistente, e-mail inexistente, senha errada e usuário inativo recebem a mesma resposta (401 `CREDENCIAIS_INVALIDAS`), e todos gastam o mesmo tempo de BCrypt. Quem tenta não descobre quais empresas e e-mails existem.
-- As regras por papel ficam no filtro de segurança (`SegurancaConfig`), num lugar só: `/usuarios` é só do admin.
+- As regras por papel e rota ficam no filtro de segurança (`SegurancaConfig`), num lugar só. O que depende do dado (o profissional só mexe na própria agenda) fica no service, em `AcessoAoProfissional`.
 
 Limitações conhecidas: o token vale até expirar (não há refresh nem revogação), e ainda não existe rota para desativar um usuário.
 
@@ -110,25 +151,36 @@ Todo erro vem como `application/problem+json`, com um `codigo` estável para o f
 | --- | --- | --- |
 | 400 | `DADOS_INVALIDOS` | Campos faltando ou fora do formato (a lista vem em `erros`) |
 | 400 | `CORPO_INVALIDO` | Corpo ausente, JSON quebrado ou valor de formato inválido |
-| 400 | `PARAMETRO_INVALIDO` | Paginação fora do limite, fuso horário inexistente, papel que a rota não cria |
+| 400 | `PARAMETRO_INVALIDO` | Paginação fora do limite, id ou filtro com tipo errado, fuso horário inexistente, papel que a rota não cria, usuário ou serviço que não existe na empresa, início depois do fim |
 | 401 | `CREDENCIAIS_INVALIDAS` | Login recusado |
 | 401 | `NAO_AUTENTICADO` | Token ausente, inválido ou expirado |
 | 403 | `ACESSO_NEGADO` | Token válido, mas o papel não pode usar a rota |
 | 404 | `USUARIO_NAO_ENCONTRADO` | O usuário do token não existe mais |
+| 404 | `SERVICO_NAO_ENCONTRADO`, `PROFISSIONAL_NAO_ENCONTRADO`, `HORARIO_NAO_ENCONTRADO`, `BLOQUEIO_NAO_ENCONTRADO` | Não existe com esse id na sua empresa (inclui os que são de outra empresa) |
 | 409 | `CODIGO_DE_EMPRESA_EM_USO` | Já existe empresa com esse código |
 | 409 | `EMAIL_JA_CADASTRADO` | Já existe usuário com esse e-mail nesta empresa |
+| 409 | `NOME_DE_SERVICO_EM_USO` | Já existe serviço com esse nome nesta empresa |
+| 409 | `USUARIO_JA_VINCULADO` | O usuário já está ligado a outro profissional |
+| 409 | `HORARIO_SOBREPOSTO` | O horário se sobrepõe a outro do mesmo profissional no mesmo dia |
 | 500 | `ERRO_INTERNO` | Falha inesperada (o detalhe vai só para o log) |
 
 ## Papéis e permissões
 
-Proposta inicial, ainda sujeita a ajuste na fase 2. Por enquanto só a primeira linha existe: o admin gerencia os usuários e os outros papéis são barrados em `/usuarios`.
+A primeira tabela já está valendo e é conferida por testes (`SegurancaConfigTest` cobre cada papel em cada rota e `PermissoesDaAgendaIT` roda com token de verdade). Quem não pode recebe 403, e quem é de outra empresa recebe 404.
 
 | Ação | Admin da empresa | Profissional | Recepção | Cliente |
 | --- | --- | --- | --- | --- |
-| Gerenciar empresa e usuários | Sim | Não | Não | Não |
-| Cadastrar serviços | Sim | Não | Não | Não |
-| Cadastrar profissionais | Sim | Não | Não | Não |
-| Definir horários de trabalho | Todos | Só os seus | Não | Não |
+| Gerenciar usuários | Sim | Não | Não | Não |
+| Cadastrar e alterar serviços e profissionais | Sim | Não | Não | Não |
+| Ver serviços, profissionais e horários de trabalho | Sim | Sim | Sim | Sim |
+| Criar e apagar horários de trabalho | De todos | Só os seus | Não | Não |
+| Criar e apagar bloqueios | De todos | Só os seus | Não | Não |
+| Ver bloqueios | De todos | Só os seus | De todos | Não |
+
+Ainda não existe (Fase 3 em diante), mantido como proposta:
+
+| Ação | Admin da empresa | Profissional | Recepção | Cliente |
+| --- | --- | --- | --- | --- |
 | Ver a agenda | De todos | Só a sua | De todos | Só os seus agendamentos |
 | Criar agendamento | Sim | Na própria agenda | Para qualquer cliente | Só para si |
 | Cancelar ou remarcar | Sim | Na própria agenda | Sim | Só os seus, respeitando a antecedência mínima |
@@ -137,7 +189,7 @@ Proposta inicial, ainda sujeita a ajuste na fase 2. Por enquanto só a primeira 
 
 ## Modelo de dados
 
-`empresa` e `usuario` já existem (migração V2); o resto é o rascunho da Fase 0. Toda tabela, menos `empresa`, carrega também `empresa_id` (omitido no desenho para não poluir).
+`empresa` e `usuario` existem desde a V2; `servico`, `profissional`, `profissional_servico`, `horario_de_trabalho` e `bloqueio` vieram na V3. Cliente, agendamento, notificação e auditoria ainda são rascunho. Toda tabela, menos `empresa`, carrega também `empresa_id` (omitido no desenho para não poluir).
 
 ```mermaid
 erDiagram
@@ -174,9 +226,33 @@ erDiagram
     SERVICO {
         bigint id PK
         bigint empresa_id FK
-        varchar nome
-        int duracao_minutos
+        varchar nome "único na empresa, sem diferenciar caixa"
+        int duracao_minutos "de 5 a 720"
         numeric preco
+        boolean ativo
+    }
+    PROFISSIONAL {
+        bigint id PK
+        bigint empresa_id FK
+        varchar nome
+        bigint usuario_id FK "opcional, no máximo um profissional por usuário"
+        boolean ativo
+    }
+    HORARIO_DE_TRABALHO {
+        bigint id PK
+        bigint empresa_id FK
+        bigint profissional_id FK
+        smallint dia_da_semana "1 (segunda) a 7 (domingo)"
+        time hora_inicio
+        time hora_fim "sem sobreposição no mesmo dia"
+    }
+    BLOQUEIO {
+        bigint id PK
+        bigint empresa_id FK
+        bigint profissional_id FK
+        timestamptz inicio
+        timestamptz fim
+        varchar motivo "opcional"
     }
     AGENDAMENTO {
         bigint id PK
@@ -203,7 +279,13 @@ erDiagram
 | Intervalos | O início conta e o fim não | 10h00 às 10h30 e 10h30 às 11h00 convivem |
 | Horários | `TIMESTAMPTZ`, com fuso por empresa | "9h" depende de onde a empresa fica |
 | Duração | Definida por serviço | Deixa o cálculo de horários livres interessante |
-| Cliente | Pode ter login próprio ou ser cadastrado só pela recepção | Mais realista, e custa pouco |
+| Profissional | Registro próprio, com login opcional | Tem profissional que não usa o sistema, e a agenda dele precisa existir do mesmo jeito |
+| Dado de outra empresa | 404, nunca 403 | 403 confirmaria que o id existe. A resposta é igual à de um id que não existe |
+| Duas camadas de permissão | Papel e rota no `SegurancaConfig`; "só a própria agenda" no service | A primeira regra não precisa do banco, a segunda depende do dado |
+| Ligações entre tabelas | Chaves estrangeiras compostas `(id, empresa_id)` | O banco recusa ligar um horário de uma empresa a um profissional de outra, mesmo que a aplicação erre |
+| Apagar | Serviço e profissional se desativam; horário e bloqueio se apagam | Agendamentos futuros vão apontar para serviço e profissional |
+| Horário de trabalho | `TIME` na hora local da empresa; bloqueio em `TIMESTAMPTZ` | O expediente se repete toda semana na hora do relógio, a folga é um momento específico |
+| Cliente | Pode ter login próprio ou ser cadastrado só pela recepção (entra na Fase 3) | Mais realista, e custa pouco |
 | Fora do escopo | Redis, WebSocket e microsserviços | Nenhum problema do projeto pede isso |
 
 ## Estrutura
@@ -213,7 +295,7 @@ erDiagram
 ├── docker-compose.yml     PostgreSQL e Mailpit
 ├── .env.example           modelo das variáveis (o .env não vai pro Git)
 └── src/
-    ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, config, shared
+    ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, servico, profissional, agenda, config, shared
     ├── main/resources/    application.yml e migrações Flyway (db/migration)
     └── test/              testes (integração em integracao/)
 ```
