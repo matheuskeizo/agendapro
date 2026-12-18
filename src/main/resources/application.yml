@@ -15,6 +15,13 @@ spring:
 server:
   port: ${APP_PORT:8081}
 
+agendapro:
+  seguranca:
+    jwt:
+      segredo: ${JWT_SECRET}
+      expiracao: 1h
+      emissor: agendapro
+
 management:
   endpoints:
     web:
