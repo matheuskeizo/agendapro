@@ -30,7 +30,7 @@ import com.matheus.agendapro.usuario.repository.UsuarioRepository;
 @Service
 public class UsuarioService {
 
-    // o admin da empresa nasce com ela, e o cliente entra pelo cadastro de clientes (fase 2)
+    // o admin da empresa nasce com ela, e o cliente entra pelo cadastro de clientes (fase 3)
     private static final Set<Papel> PAPEIS_QUE_O_ADMIN_CRIA = EnumSet.of(Papel.PROFISSIONAL, Papel.RECEPCAO);
 
     private final UsuarioRepository usuarios;

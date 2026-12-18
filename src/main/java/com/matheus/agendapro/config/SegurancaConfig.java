@@ -37,6 +37,19 @@ public class SegurancaConfig {
                         .permitAll()
                         // as regras por papel ficam aqui, no filtro, e não em anotações nos controllers
                         .requestMatchers("/usuarios", "/usuarios/**").hasRole(Papel.ADMIN.name())
+                        // a primeira regra que combina vale, então as específicas vêm antes das gerais
+                        .requestMatchers(HttpMethod.GET, "/servicos", "/servicos/**").authenticated()
+                        .requestMatchers("/servicos", "/servicos/**").hasRole(Papel.ADMIN.name())
+                        .requestMatchers(HttpMethod.GET, "/profissionais/*/horarios", "/profissionais/*/horarios/**")
+                        .authenticated()
+                        .requestMatchers("/profissionais/*/horarios", "/profissionais/*/horarios/**")
+                        .hasAnyRole(Papel.ADMIN.name(), Papel.PROFISSIONAL.name())
+                        .requestMatchers(HttpMethod.GET, "/profissionais/*/bloqueios", "/profissionais/*/bloqueios/**")
+                        .hasAnyRole(Papel.ADMIN.name(), Papel.RECEPCAO.name(), Papel.PROFISSIONAL.name())
+                        .requestMatchers("/profissionais/*/bloqueios", "/profissionais/*/bloqueios/**")
+                        .hasAnyRole(Papel.ADMIN.name(), Papel.PROFISSIONAL.name())
+                        .requestMatchers(HttpMethod.GET, "/profissionais", "/profissionais/**").authenticated()
+                        .requestMatchers("/profissionais", "/profissionais/**").hasRole(Papel.ADMIN.name())
                         .anyRequest().authenticated())
                 .exceptionHandling(excecoes -> excecoes
                         .authenticationEntryPoint(erros)

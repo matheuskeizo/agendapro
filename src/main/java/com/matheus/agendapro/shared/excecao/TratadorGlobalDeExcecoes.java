@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -51,6 +52,16 @@ public class TratadorGlobalDeExcecoes extends ResponseEntityExceptionHandler {
         return problema(HttpStatus.NOT_FOUND, "USUARIO_NAO_ENCONTRADO", "Usuário não encontrado", e.getMessage());
     }
 
+    @ExceptionHandler(RecursoNaoEncontradoException.class)
+    public ProblemDetail tratar(RecursoNaoEncontradoException e) {
+        return problema(HttpStatus.NOT_FOUND, e.getCodigo(), e.getTitulo(), e.getMessage());
+    }
+
+    @ExceptionHandler(ConflitoException.class)
+    public ProblemDetail tratar(ConflitoException e) {
+        return problema(HttpStatus.CONFLICT, e.getCodigo(), e.getTitulo(), e.getMessage());
+    }
+
     // sem estes dois, o handler genérico lá embaixo transformaria 401 e 403 lançados dentro do controller em 500
     @ExceptionHandler(AuthenticationException.class)
     public ProblemDetail tratar(AuthenticationException e) {
@@ -75,6 +86,15 @@ public class TratadorGlobalDeExcecoes extends ResponseEntityExceptionHandler {
                         "mensagem", Objects.requireNonNullElse(erro.getDefaultMessage(), "valor inválido")))
                 .toList();
         problema.setProperty("erros", erros);
+        return handleExceptionInternal(e, problema, headers, HttpStatus.BAD_REQUEST, request);
+    }
+
+    // id da URL ou parâmetro com tipo errado (/servicos/abc, ?ativo=talvez)
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(
+            TypeMismatchException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        ProblemDetail problema = problema(HttpStatus.BAD_REQUEST, "PARAMETRO_INVALIDO", "Parâmetro inválido",
+                "O valor informado para '%s' tem formato inválido.".formatted(e.getPropertyName()));
         return handleExceptionInternal(e, problema, headers, HttpStatus.BAD_REQUEST, request);
     }
 

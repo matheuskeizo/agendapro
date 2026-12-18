@@ -2,6 +2,7 @@ package com.matheus.agendapro.integracao;
 
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import javax.sql.DataSource;
@@ -9,6 +10,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -62,7 +64,8 @@ abstract class IntegracaoBase {
     void prepararAmbiente() {
         mvc = MockMvcBuilders.webAppContextSetup(contexto).apply(springSecurity()).build();
         jdbc = new JdbcTemplate(dataSource);
-        jdbc.execute("TRUNCATE TABLE usuario, empresa RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE TABLE bloqueio, horario_de_trabalho, profissional_servico, profissional, servico, "
+                + "usuario, empresa RESTART IDENTITY CASCADE");
     }
 
     protected int contar(String sql, Object... argumentos) {
@@ -103,5 +106,91 @@ abstract class IntegracaoBase {
     protected String cadastrarEmpresaEEntrar(String codigo, String emailAdmin) throws Exception {
         cadastrarEmpresa(codigo, emailAdmin);
         return entrar(codigo, emailAdmin, SENHA_PADRAO);
+    }
+
+    // ---------- atalhos da fase 2: cada um cria pela API de verdade e devolve o id ----------
+
+    protected Long cadastrarUsuario(String tokenAdmin, String nome, String email, String papel) throws Exception {
+        String resposta = mvc.perform(post("/usuarios").header(HttpHeaders.AUTHORIZATION, bearer(tokenAdmin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nome":"%s","email":"%s","senha":"%s","papel":"%s"}
+                                """.formatted(nome, email, SENHA_PADRAO, papel)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return idDe(resposta);
+    }
+
+    protected Long cadastrarServico(String tokenAdmin, String nome, int duracaoMinutos, String preco) throws Exception {
+        String resposta = mvc.perform(post("/servicos").header(HttpHeaders.AUTHORIZATION, bearer(tokenAdmin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nome":"%s","duracaoMinutos":%d,"preco":%s}
+                                """.formatted(nome, duracaoMinutos, preco)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return idDe(resposta);
+    }
+
+    /** usuarioId pode ser null: profissional sem login. */
+    protected Long cadastrarProfissional(String tokenAdmin, String nome, Long usuarioId) throws Exception {
+        String corpo = usuarioId == null
+                ? "{\"nome\":\"%s\"}".formatted(nome)
+                : "{\"nome\":\"%s\",\"usuarioId\":%d}".formatted(nome, usuarioId);
+        String resposta = mvc.perform(post("/profissionais").header(HttpHeaders.AUTHORIZATION, bearer(tokenAdmin))
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return idDe(resposta);
+    }
+
+    protected void vincularServicos(String tokenAdmin, Long profissionalId, Long... servicoIds) throws Exception {
+        StringBuilder lista = new StringBuilder();
+        for (Long id : servicoIds) {
+            lista.append(lista.isEmpty() ? "" : ",").append(id);
+        }
+        mvc.perform(put("/profissionais/" + profissionalId + "/servicos")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(tokenAdmin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"servicoIds\":[" + lista + "]}"))
+                .andExpect(status().isOk());
+    }
+
+    protected Long cadastrarHorario(String token, Long profissionalId, int dia, String inicio, String fim)
+            throws Exception {
+        String resposta = mvc.perform(post("/profissionais/" + profissionalId + "/horarios")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoDeHorario(dia, inicio, fim)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return idDe(resposta);
+    }
+
+    protected Long cadastrarBloqueio(String token, Long profissionalId, String inicio, String fim) throws Exception {
+        String resposta = mvc.perform(post("/profissionais/" + profissionalId + "/bloqueios")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoDeBloqueio(inicio, fim, "Folga")))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return idDe(resposta);
+    }
+
+    protected static String corpoDeHorario(int dia, String inicio, String fim) {
+        return """
+                {"diaDaSemana":%d,"horaInicio":"%s","horaFim":"%s"}
+                """.formatted(dia, inicio, fim);
+    }
+
+    protected static String corpoDeBloqueio(String inicio, String fim, String motivo) {
+        return """
+                {"inicio":"%s","fim":"%s","motivo":"%s"}
+                """.formatted(inicio, fim, motivo);
+    }
+
+    protected static Long idDe(String respostaJson) {
+        Number id = JsonPath.read(respostaJson, "$.id");
+        return id.longValue();
     }
 }

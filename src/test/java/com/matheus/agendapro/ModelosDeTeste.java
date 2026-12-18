@@ -1,10 +1,13 @@
 package com.matheus.agendapro;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.matheus.agendapro.empresa.model.Empresa;
+import com.matheus.agendapro.profissional.model.Profissional;
+import com.matheus.agendapro.servico.model.Servico;
 import com.matheus.agendapro.usuario.model.Papel;
 import com.matheus.agendapro.usuario.model.Usuario;
 
@@ -26,5 +29,17 @@ public final class ModelosDeTeste {
         Usuario usuario = new Usuario(empresaId, "Ana Souza", email, senhaHash, papel, CRIADO_EM);
         ReflectionTestUtils.setField(usuario, "id", id);
         return usuario;
+    }
+
+    public static Servico servico(Long id, Long empresaId, String nome, int duracaoMinutos, String preco) {
+        Servico servico = new Servico(empresaId, nome, duracaoMinutos, new BigDecimal(preco), CRIADO_EM);
+        ReflectionTestUtils.setField(servico, "id", id);
+        return servico;
+    }
+
+    public static Profissional profissional(Long id, Long empresaId, String nome, Long usuarioId) {
+        Profissional profissional = new Profissional(empresaId, nome, usuarioId, CRIADO_EM);
+        ReflectionTestUtils.setField(profissional, "id", id);
+        return profissional;
     }
 }
