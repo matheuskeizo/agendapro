@@ -4,6 +4,7 @@ import static com.matheus.agendapro.ModelosDeTeste.usuario;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -15,6 +16,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.EnumSet;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +26,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -34,6 +38,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
@@ -147,6 +153,80 @@ class SegurancaConfigTest {
                 .andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"));
     }
 
+    // ---------- cadastros da agenda: papel x rota x método ----------
+
+    private static final Set<Papel> QUALQUER_PAPEL = EnumSet.allOf(Papel.class);
+    private static final Set<Papel> SO_ADMIN = EnumSet.of(Papel.ADMIN);
+    private static final Set<Papel> ADMIN_E_PROFISSIONAL = EnumSet.of(Papel.ADMIN, Papel.PROFISSIONAL);
+    private static final Set<Papel> EQUIPE = EnumSet.of(Papel.ADMIN, Papel.RECEPCAO, Papel.PROFISSIONAL);
+
+    /** Cada linha: método, caminho e quem pode chegar nele. O que depende do dado fica para o service. */
+    private static final Regra[] REGRAS = {
+        new Regra("GET", "/servicos", QUALQUER_PAPEL),
+        new Regra("GET", "/servicos/1", QUALQUER_PAPEL),
+        new Regra("POST", "/servicos", SO_ADMIN),
+        new Regra("PUT", "/servicos/1", SO_ADMIN),
+        new Regra("DELETE", "/servicos/1", SO_ADMIN),
+
+        new Regra("GET", "/profissionais", QUALQUER_PAPEL),
+        new Regra("GET", "/profissionais/1", QUALQUER_PAPEL),
+        new Regra("POST", "/profissionais", SO_ADMIN),
+        new Regra("PUT", "/profissionais/1", SO_ADMIN),
+        new Regra("PUT", "/profissionais/1/servicos", SO_ADMIN),
+
+        new Regra("GET", "/profissionais/1/horarios", QUALQUER_PAPEL),
+        new Regra("POST", "/profissionais/1/horarios", ADMIN_E_PROFISSIONAL),
+        new Regra("DELETE", "/profissionais/1/horarios/5", ADMIN_E_PROFISSIONAL),
+
+        new Regra("GET", "/profissionais/1/bloqueios", EQUIPE),
+        new Regra("POST", "/profissionais/1/bloqueios", ADMIN_E_PROFISSIONAL),
+        new Regra("DELETE", "/profissionais/1/bloqueios/5", ADMIN_E_PROFISSIONAL),
+    };
+
+    @Test
+    void deveExigirTokenEmTodasAsRotasDaAgenda() throws Exception {
+        for (Regra regra : REGRAS) {
+            mockMvc.perform(request(HttpMethod.valueOf(regra.metodo()), regra.caminho()))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void deveDeixarCadaPapelChegarSoNasRotasDaAgendaQueLheCabem() throws Exception {
+        for (Regra regra : REGRAS) {
+            for (Papel papel : Papel.values()) {
+                int esperado = regra.permitidos().contains(papel) ? 200 : 403;
+
+                mockMvc.perform(request(HttpMethod.valueOf(regra.metodo()), regra.caminho())
+                                .header(HttpHeaders.AUTHORIZATION, bearer(token(papel))))
+                        .andExpect(status().is(esperado));
+            }
+        }
+    }
+
+    @Test
+    void deveNegarComRespostaJsonPadronizadaQuandoOPapelNaoPodeEscreverNaAgenda() throws Exception {
+        mockMvc.perform(post("/profissionais/1/horarios").header(HttpHeaders.AUTHORIZATION, bearer(token(Papel.RECEPCAO))))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"));
+        mockMvc.perform(post("/servicos").header(HttpHeaders.AUTHORIZATION, bearer(token(Papel.CLIENTE))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"));
+    }
+
+    @Test
+    void naoDeveDarAcessoDeAdminNaAgendaAUmTokenSemPapel() throws Exception {
+        String semPapel = bearer(tokenSemPapel());
+
+        mockMvc.perform(post("/servicos").header(HttpHeaders.AUTHORIZATION, semPapel))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/profissionais/1/horarios").header(HttpHeaders.AUTHORIZATION, semPapel))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/profissionais/1/bloqueios").header(HttpHeaders.AUTHORIZATION, semPapel))
+                .andExpect(status().isForbidden());
+    }
+
     // ---------- tokens ruins ----------
 
     @Test
@@ -218,6 +298,9 @@ class SegurancaConfigTest {
                 .getTokenValue();
     }
 
+    private record Regra(String metodo, String caminho, Set<Papel> permitidos) {
+    }
+
     @Configuration
     @EnableWebMvc
     @Import({SegurancaConfig.class, ErrosDeSeguranca.class})
@@ -255,6 +338,15 @@ class SegurancaConfigTest {
 
         @PostMapping("/usuarios")
         String criarUsuario() {
+            return "ok";
+        }
+
+        @RequestMapping(
+                path = {"/servicos", "/servicos/1", "/profissionais", "/profissionais/1", "/profissionais/1/servicos",
+                        "/profissionais/1/horarios", "/profissionais/1/horarios/5", "/profissionais/1/bloqueios",
+                        "/profissionais/1/bloqueios/5"},
+                method = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE})
+        String rotasDaAgenda() {
             return "ok";
         }
 
