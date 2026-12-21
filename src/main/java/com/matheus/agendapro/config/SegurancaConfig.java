@@ -32,7 +32,7 @@ public class SegurancaConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(regras -> regras
-                        .requestMatchers(HttpMethod.POST, "/empresas", "/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/empresas", "/auth/login", "/auth/cadastro").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info")
                         .permitAll()
                         // as regras por papel ficam aqui, no filtro, e não em anotações nos controllers
@@ -50,6 +50,10 @@ public class SegurancaConfig {
                         .hasAnyRole(Papel.ADMIN.name(), Papel.PROFISSIONAL.name())
                         .requestMatchers(HttpMethod.GET, "/profissionais", "/profissionais/**").authenticated()
                         .requestMatchers("/profissionais", "/profissionais/**").hasRole(Papel.ADMIN.name())
+                        // /clientes/me vem antes: o cliente só enxerga a própria ficha, e as demais são da equipe
+                        .requestMatchers("/clientes/me").hasRole(Papel.CLIENTE.name())
+                        .requestMatchers("/clientes", "/clientes/**")
+                        .hasAnyRole(Papel.ADMIN.name(), Papel.RECEPCAO.name())
                         .anyRequest().authenticated())
                 .exceptionHandling(excecoes -> excecoes
                         .authenticationEntryPoint(erros)
