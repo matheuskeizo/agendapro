@@ -67,9 +67,10 @@ class SegurancaConfigTest {
     // ---------- rotas públicas ----------
 
     @Test
-    void devePermitirCadastroDeEmpresaELoginSemToken() throws Exception {
+    void devePermitirCadastroDeEmpresaLoginECadastroDeClienteSemToken() throws Exception {
         mockMvc.perform(post("/empresas")).andExpect(status().isOk());
         mockMvc.perform(post("/auth/login")).andExpect(status().isOk());
+        mockMvc.perform(post("/auth/cadastro")).andExpect(status().isOk());
     }
 
     @Test
@@ -82,6 +83,7 @@ class SegurancaConfigTest {
     void naoDeveLiberarOQueNaoFoiPedidoParaLiberar() throws Exception {
         mockMvc.perform(get("/empresas")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/auth/login")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/auth/cadastro")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/qualquer-coisa")).andExpect(status().isUnauthorized());
     }
@@ -159,8 +161,13 @@ class SegurancaConfigTest {
     private static final Set<Papel> SO_ADMIN = EnumSet.of(Papel.ADMIN);
     private static final Set<Papel> ADMIN_E_PROFISSIONAL = EnumSet.of(Papel.ADMIN, Papel.PROFISSIONAL);
     private static final Set<Papel> EQUIPE = EnumSet.of(Papel.ADMIN, Papel.RECEPCAO, Papel.PROFISSIONAL);
+    private static final Set<Papel> ADMIN_E_RECEPCAO = EnumSet.of(Papel.ADMIN, Papel.RECEPCAO);
+    private static final Set<Papel> SO_CLIENTE = EnumSet.of(Papel.CLIENTE);
 
-    /** Cada linha: método, caminho e quem pode chegar nele. O que depende do dado fica para o service. */
+    /**
+     * Cada linha: método, caminho e quem pode chegar nele. O que depende do dado fica para o service.
+     * Em /clientes, a recepção e o admin cuidam das fichas e o cliente só chega na própria, em /clientes/me.
+     */
     private static final Regra[] REGRAS = {
         new Regra("GET", "/servicos", QUALQUER_PAPEL),
         new Regra("GET", "/servicos/1", QUALQUER_PAPEL),
@@ -181,10 +188,18 @@ class SegurancaConfigTest {
         new Regra("GET", "/profissionais/1/bloqueios", EQUIPE),
         new Regra("POST", "/profissionais/1/bloqueios", ADMIN_E_PROFISSIONAL),
         new Regra("DELETE", "/profissionais/1/bloqueios/5", ADMIN_E_PROFISSIONAL),
+
+        new Regra("GET", "/clientes", ADMIN_E_RECEPCAO),
+        new Regra("GET", "/clientes/1", ADMIN_E_RECEPCAO),
+        new Regra("POST", "/clientes", ADMIN_E_RECEPCAO),
+        new Regra("PUT", "/clientes/1", ADMIN_E_RECEPCAO),
+        new Regra("DELETE", "/clientes/1", ADMIN_E_RECEPCAO),
+        new Regra("GET", "/clientes/me", SO_CLIENTE),
+        new Regra("PUT", "/clientes/me", SO_CLIENTE),
     };
 
     @Test
-    void deveExigirTokenEmTodasAsRotasDaAgenda() throws Exception {
+    void deveExigirTokenEmTodasAsRotasDeNegocio() throws Exception {
         for (Regra regra : REGRAS) {
             mockMvc.perform(request(HttpMethod.valueOf(regra.metodo()), regra.caminho()))
                     .andExpect(status().isUnauthorized());
@@ -192,7 +207,7 @@ class SegurancaConfigTest {
     }
 
     @Test
-    void deveDeixarCadaPapelChegarSoNasRotasDaAgendaQueLheCabem() throws Exception {
+    void deveDeixarCadaPapelChegarSoNasRotasQueLheCabem() throws Exception {
         for (Regra regra : REGRAS) {
             for (Papel papel : Papel.values()) {
                 int esperado = regra.permitidos().contains(papel) ? 200 : 403;
@@ -224,6 +239,35 @@ class SegurancaConfigTest {
         mockMvc.perform(post("/profissionais/1/horarios").header(HttpHeaders.AUTHORIZATION, semPapel))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/profissionais/1/bloqueios").header(HttpHeaders.AUTHORIZATION, semPapel))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void deveNegarComRespostaJsonPadronizadaQuandoOClienteTentaVerAFichaDeOutros() throws Exception {
+        mockMvc.perform(get("/clientes").header(HttpHeaders.AUTHORIZATION, bearer(token(Papel.CLIENTE))))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"));
+        mockMvc.perform(get("/clientes/2").header(HttpHeaders.AUTHORIZATION, bearer(token(Papel.CLIENTE))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void deveNegarOMeDoClienteParaQuemNaoECliente() throws Exception {
+        for (Papel papel : new Papel[] {Papel.ADMIN, Papel.RECEPCAO, Papel.PROFISSIONAL}) {
+            mockMvc.perform(get("/clientes/me").header(HttpHeaders.AUTHORIZATION, bearer(token(papel))))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"));
+        }
+    }
+
+    @Test
+    void naoDeveDarAcessoAsFichasDeClientesAUmTokenSemPapel() throws Exception {
+        String semPapel = bearer(tokenSemPapel());
+
+        mockMvc.perform(get("/clientes").header(HttpHeaders.AUTHORIZATION, semPapel))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/clientes/me").header(HttpHeaders.AUTHORIZATION, semPapel))
                 .andExpect(status().isForbidden());
     }
 
@@ -330,8 +374,13 @@ class SegurancaConfigTest {
             return "ok";
         }
 
+        @PostMapping("/auth/cadastro")
+        String cadastrarCliente() {
+            return "ok";
+        }
+
         @GetMapping({"/actuator/health", "/actuator/info", "/actuator/env", "/empresas", "/auth/login",
-                "/qualquer-coisa", "/usuarios", "/usuarios/1"})
+                "/auth/cadastro", "/qualquer-coisa", "/usuarios", "/usuarios/1"})
         String ok() {
             return "ok";
         }
@@ -347,6 +396,13 @@ class SegurancaConfigTest {
                         "/profissionais/1/bloqueios/5"},
                 method = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE})
         String rotasDaAgenda() {
+            return "ok";
+        }
+
+        @RequestMapping(
+                path = {"/clientes", "/clientes/1", "/clientes/me"},
+                method = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE})
+        String rotasDeClientes() {
             return "ok";
         }
 

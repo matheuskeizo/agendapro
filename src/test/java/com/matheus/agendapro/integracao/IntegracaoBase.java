@@ -64,8 +64,8 @@ abstract class IntegracaoBase {
     void prepararAmbiente() {
         mvc = MockMvcBuilders.webAppContextSetup(contexto).apply(springSecurity()).build();
         jdbc = new JdbcTemplate(dataSource);
-        jdbc.execute("TRUNCATE TABLE bloqueio, horario_de_trabalho, profissional_servico, profissional, servico, "
-                + "usuario, empresa RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE TABLE cliente, bloqueio, horario_de_trabalho, profissional_servico, profissional, "
+                + "servico, usuario, empresa RESTART IDENTITY CASCADE");
     }
 
     protected int contar(String sql, Object... argumentos) {
@@ -175,6 +175,36 @@ abstract class IntegracaoBase {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return idDe(resposta);
+    }
+
+    // ---------- atalhos da fase 3A ----------
+
+    /** Cadastro feito pela equipe (ADMIN ou RECEPCAO), sem login. O e-mail pode ser null. */
+    protected Long cadastrarCliente(String token, String nome, String telefone, String email) throws Exception {
+        String corpo = email == null
+                ? "{\"nome\":\"%s\",\"telefone\":\"%s\"}".formatted(nome, telefone)
+                : "{\"nome\":\"%s\",\"telefone\":\"%s\",\"email\":\"%s\"}".formatted(nome, telefone, email);
+        String resposta = mvc.perform(post("/clientes").header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return idDe(resposta);
+    }
+
+    /** O cliente cria a própria conta (rota pública) e o método devolve o id da ficha. */
+    protected Long autocadastrarCliente(String codigoEmpresa, String nome, String telefone, String email)
+            throws Exception {
+        String resposta = mvc.perform(post("/auth/cadastro").contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoDeAutocadastro(codigoEmpresa, nome, telefone, email)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return idDe(resposta);
+    }
+
+    protected static String corpoDeAutocadastro(String codigoEmpresa, String nome, String telefone, String email) {
+        return """
+                {"codigoEmpresa":"%s","nome":"%s","telefone":"%s","email":"%s","senha":"%s"}
+                """.formatted(codigoEmpresa, nome, telefone, email, SENHA_PADRAO);
     }
 
     protected static String corpoDeHorario(int dia, String inicio, String fim) {

@@ -34,6 +34,8 @@ class IsolamentoEntreEmpresasIT extends IntegracaoBase {
     private Long bloqueioA;
     private Long servicoB;
     private Long profissionalB;
+    private Long clienteA;
+    private Long clienteB;
 
     @BeforeEach
     void montarDuasEmpresas() throws Exception {
@@ -50,6 +52,9 @@ class IsolamentoEntreEmpresasIT extends IntegracaoBase {
 
         servicoB = cadastrarServico(adminB, "Escova", 40, "50");
         profissionalB = cadastrarProfissional(adminB, "Caio Reis", null);
+
+        clienteA = cadastrarCliente(adminA, "Joana Dias", "11987654321", "joana@email.com");
+        clienteB = cadastrarCliente(adminB, "Marta Reis", "21987654321", null);
     }
 
     // ---------- serviços ----------
@@ -199,6 +204,72 @@ class IsolamentoEntreEmpresasIT extends IntegracaoBase {
                 .andExpect(status().isNotFound());
 
         assertThat(contar("SELECT count(*) FROM horario_de_trabalho WHERE profissional_id = ?", profissionalB)).isZero();
+    }
+
+    // ---------- clientes ----------
+
+    @Test
+    void naoDeveVerNemAlterarClienteDeOutraEmpresa() throws Exception {
+        mvc.perform(get("/clientes/" + clienteA).header(HttpHeaders.AUTHORIZATION, bearer(adminB)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("CLIENTE_NAO_ENCONTRADO"));
+        mvc.perform(put("/clientes/" + clienteA).header(HttpHeaders.AUTHORIZATION, bearer(adminB))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Invadida\",\"telefone\":\"11900000000\",\"ativo\":false}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("CLIENTE_NAO_ENCONTRADO"));
+
+        // e vale nos dois sentidos
+        mvc.perform(get("/clientes/" + clienteB).header(HttpHeaders.AUTHORIZATION, bearer(adminA)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("CLIENTE_NAO_ENCONTRADO"));
+
+        assertThat(contar("SELECT count(*) FROM cliente WHERE id = ? AND nome = 'Joana Dias' AND ativo", clienteA))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void deveListarEBuscarSoOsClientesDaPropriaEmpresa() throws Exception {
+        mvc.perform(get("/clientes").header(HttpHeaders.AUTHORIZATION, bearer(adminA)))
+                .andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.conteudo[*].nome").value(contains("Joana Dias")));
+        mvc.perform(get("/clientes").header(HttpHeaders.AUTHORIZATION, bearer(adminB)))
+                .andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.conteudo[*].nome").value(contains("Marta Reis")));
+        // a busca por nome também fica dentro da empresa
+        mvc.perform(get("/clientes").param("busca", "joana").header(HttpHeaders.AUTHORIZATION, bearer(adminB)))
+                .andExpect(jsonPath("$.totalElementos").value(0));
+    }
+
+    @Test
+    void oAutocadastroCaiSoNaEmpresaDoCodigoInformado() throws Exception {
+        autocadastrarCliente("studio-luna", "Nina Prado", "21911112222", "nina@email.com");
+
+        mvc.perform(get("/clientes").param("busca", "nina").header(HttpHeaders.AUTHORIZATION, bearer(adminB)))
+                .andExpect(jsonPath("$.totalElementos").value(1));
+        mvc.perform(get("/clientes").param("busca", "nina").header(HttpHeaders.AUTHORIZATION, bearer(adminA)))
+                .andExpect(jsonPath("$.totalElementos").value(0));
+    }
+
+    @Test
+    void oClienteLogadoSoEnxergaAPropriaFichaMesmoComOutroClienteIgualEmOutraEmpresa() throws Exception {
+        autocadastrarCliente("studio-aurora", "Nina Prado", "11911112222", "nina@email.com");
+        autocadastrarCliente("studio-luna", "Nina Prado", "21911112222", "nina@email.com");
+        String ninaDaA = entrar("studio-aurora", "nina@email.com", SENHA_PADRAO);
+
+        mvc.perform(get("/clientes/me").header(HttpHeaders.AUTHORIZATION, bearer(ninaDaA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.telefone").value("11911112222"));
+    }
+
+    @Test
+    void obancoRecusaClienteLigadoALoginDeOutraEmpresa() {
+        Long empresaB = jdbc.queryForObject("SELECT id FROM empresa WHERE codigo = 'studio-luna'", Long.class);
+
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO cliente (empresa_id, nome, telefone, usuario_id, ativo, criado_em) "
+                        + "VALUES (?, 'X', '11987654321', ?, true, now())", empresaB, usuarioBiaA))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     // ---------- 404 igual para "é de outra empresa" e "não existe" ----------

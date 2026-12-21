@@ -5,6 +5,7 @@ import java.time.Instant;
 
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.matheus.agendapro.cliente.model.Cliente;
 import com.matheus.agendapro.empresa.model.Empresa;
 import com.matheus.agendapro.profissional.model.Profissional;
 import com.matheus.agendapro.servico.model.Servico;
@@ -41,5 +42,11 @@ public final class ModelosDeTeste {
         Profissional profissional = new Profissional(empresaId, nome, usuarioId, CRIADO_EM);
         ReflectionTestUtils.setField(profissional, "id", id);
         return profissional;
+    }
+
+    public static Cliente cliente(Long id, Long empresaId, String nome, String telefone, String email, Long usuarioId) {
+        Cliente cliente = new Cliente(empresaId, nome, telefone, email, usuarioId, CRIADO_EM);
+        ReflectionTestUtils.setField(cliente, "id", id);
+        return cliente;
     }
 }
