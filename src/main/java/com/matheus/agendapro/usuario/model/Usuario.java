@@ -54,6 +54,15 @@ public class Usuario {
         this.criadoEm = criadoEm;
     }
 
+    /** Mantém o nome do login igual ao da ficha do cliente. */
+    public void renomear(String nome) {
+        this.nome = nome;
+    }
+
+    public void definirAtivo(boolean ativo) {
+        this.ativo = ativo;
+    }
+
     public Long getId() {
         return id;
     }
