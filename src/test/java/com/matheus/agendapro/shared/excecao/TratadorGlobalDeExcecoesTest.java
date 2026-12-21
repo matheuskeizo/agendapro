@@ -94,6 +94,12 @@ class TratadorGlobalDeExcecoesTest {
         mockMvc.perform(get("/falha/bloqueio"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.codigo").value("BLOQUEIO_NAO_ENCONTRADO"));
+        mockMvc.perform(get("/falha/cliente"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("CLIENTE_NAO_ENCONTRADO"));
+        mockMvc.perform(get("/falha/empresa"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("EMPRESA_NAO_ENCONTRADA"));
     }
 
     @Test
@@ -108,6 +114,9 @@ class TratadorGlobalDeExcecoesTest {
         mockMvc.perform(get("/falha/horario-sobreposto"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codigo").value("HORARIO_SOBREPOSTO"));
+        mockMvc.perform(get("/falha/email-de-cliente"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("EMAIL_DE_CLIENTE_EM_USO"));
     }
 
     @Test
@@ -183,6 +192,21 @@ class TratadorGlobalDeExcecoesTest {
         @GetMapping("/falha/bloqueio")
         String bloqueio() {
             throw RecursoNaoEncontradoException.bloqueio();
+        }
+
+        @GetMapping("/falha/cliente")
+        String cliente() {
+            throw RecursoNaoEncontradoException.cliente();
+        }
+
+        @GetMapping("/falha/empresa")
+        String empresa() {
+            throw RecursoNaoEncontradoException.empresa();
+        }
+
+        @GetMapping("/falha/email-de-cliente")
+        String emailDeCliente() {
+            throw ConflitoException.emailDeClienteEmUso();
         }
 
         @GetMapping("/falha/nome-de-servico")
