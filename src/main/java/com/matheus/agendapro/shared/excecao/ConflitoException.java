@@ -28,6 +28,12 @@ public class ConflitoException extends RuntimeException {
                 "Esse intervalo se sobrepõe a outro horário do profissional no mesmo dia.");
     }
 
+    public static ConflitoException emailDeClienteEmUso() {
+        return new ConflitoException(
+                "EMAIL_DE_CLIENTE_EM_USO", "E-mail de cliente em uso",
+                "Já existe um cliente com esse e-mail nesta empresa.");
+    }
+
     public String getCodigo() {
         return codigo;
     }

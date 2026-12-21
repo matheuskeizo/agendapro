@@ -34,6 +34,16 @@ public class RecursoNaoEncontradoException extends RuntimeException {
                 "BLOQUEIO_NAO_ENCONTRADO", "Bloqueio não encontrado", "Bloqueio não encontrado.");
     }
 
+    public static RecursoNaoEncontradoException cliente() {
+        return new RecursoNaoEncontradoException(
+                "CLIENTE_NAO_ENCONTRADO", "Cliente não encontrado", "Cliente não encontrado.");
+    }
+
+    public static RecursoNaoEncontradoException empresa() {
+        return new RecursoNaoEncontradoException(
+                "EMPRESA_NAO_ENCONTRADA", "Empresa não encontrada", "Não existe empresa com esse código.");
+    }
+
     public String getCodigo() {
         return codigo;
     }
