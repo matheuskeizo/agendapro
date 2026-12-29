@@ -79,7 +79,7 @@ class BloqueioServiceTest {
         when(bloqueios.findByEmpresaIdAndProfissionalId(eq(EMPRESA_ID), eq(PROFISSIONAL_ID), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(ferias)));
 
-        PaginaResponse<BloqueioResponse> pagina = service.listar(ADMIN, PROFISSIONAL_ID, 0, 50);
+        PaginaResponse<BloqueioResponse> pagina = service.listar(ADMIN, PROFISSIONAL_ID, null, null, 0, 50);
 
         ArgumentCaptor<Pageable> pedido = ArgumentCaptor.forClass(Pageable.class);
         verify(bloqueios).findByEmpresaIdAndProfissionalId(eq(EMPRESA_ID), eq(PROFISSIONAL_ID), pedido.capture());
@@ -93,7 +93,7 @@ class BloqueioServiceTest {
         UsuarioLogado cliente = new UsuarioLogado(30L, EMPRESA_ID, Papel.CLIENTE);
         when(acesso.exigirLeituraDaAgenda(cliente, PROFISSIONAL_ID)).thenThrow(new AccessDeniedException("não"));
 
-        assertThatThrownBy(() -> service.listar(cliente, PROFISSIONAL_ID, 0, 50))
+        assertThatThrownBy(() -> service.listar(cliente, PROFISSIONAL_ID, null, null, 0, 50))
                 .isInstanceOf(AccessDeniedException.class);
 
         verify(bloqueios, never()).findByEmpresaIdAndProfissionalId(any(), any(), any());

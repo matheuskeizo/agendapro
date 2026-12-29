@@ -2,6 +2,7 @@ package com.matheus.agendapro.agenda.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -50,12 +51,19 @@ public class BloqueioService {
         this.relogio = relogio;
     }
 
+    /** de e ate são opcionais, mas andam juntos: com eles, só vêm os bloqueios que cruzam o período. */
     @Transactional(readOnly = true)
-    public PaginaResponse<BloqueioResponse> listar(UsuarioLogado logado, Long profissionalId, int pagina, int tamanho) {
+    public PaginaResponse<BloqueioResponse> listar(
+            UsuarioLogado logado, Long profissionalId, OffsetDateTime de, OffsetDateTime ate, int pagina, int tamanho) {
+        if ((de == null) != (ate == null)) {
+            throw new ParametroInvalidoException("Informe 'de' e 'ate' juntos.");
+        }
         acesso.exigirLeituraDaAgenda(logado, profissionalId);
         PageRequest pedido = Paginacao.solicitar(pagina, tamanho, Sort.by("inicio", "id"));
-        Page<Bloqueio> resultado =
-                bloqueios.findByEmpresaIdAndProfissionalId(logado.empresaId(), profissionalId, pedido);
+        Page<Bloqueio> resultado = de == null
+                ? bloqueios.findByEmpresaIdAndProfissionalId(logado.empresaId(), profissionalId, pedido)
+                : bloqueios.findByEmpresaIdAndProfissionalIdAndInicioLessThanAndFimGreaterThan(
+                        logado.empresaId(), profissionalId, ate.toInstant(), de.toInstant(), pedido);
         return PaginaResponse.de(resultado.map(BloqueioResponse::de));
     }
 

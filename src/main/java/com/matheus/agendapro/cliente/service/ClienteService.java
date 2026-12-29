@@ -1,6 +1,7 @@
 package com.matheus.agendapro.cliente.service;
 
 import java.time.Clock;
+import java.util.List;
 import java.time.Instant;
 import java.util.Objects;
 
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.matheus.agendapro.cliente.dto.CadastroDeClienteRequest;
 import com.matheus.agendapro.cliente.dto.ClienteRequest;
 import com.matheus.agendapro.cliente.dto.ClienteResponse;
+import com.matheus.agendapro.cliente.dto.NomeDeClienteResponse;
 import com.matheus.agendapro.cliente.dto.PerfilDoClienteRequest;
 import com.matheus.agendapro.cliente.model.Cliente;
 import com.matheus.agendapro.cliente.repository.ClienteRepository;
@@ -57,6 +59,19 @@ public class ClienteService {
         this.empresas = empresas;
         this.passwordEncoder = passwordEncoder;
         this.relogio = relogio;
+    }
+
+    /** Os 10 primeiros clientes ativos com esse trecho no nome. */
+    @Transactional(readOnly = true)
+    public List<NomeDeClienteResponse> buscarNomes(Long empresaId, String busca) {
+        String trecho = busca.strip();
+        if (trecho.length() < 2) {
+            throw new ParametroInvalidoException("Digite pelo menos 2 letras do nome do cliente.");
+        }
+        return clientes.findByEmpresaIdAndAtivoAndNomeContainingIgnoreCase(
+                        empresaId, true, trecho, PageRequest.of(0, 10, Sort.by("nome", "id")))
+                .map(NomeDeClienteResponse::de)
+                .getContent();
     }
 
     /** Cadastro feito pela recepção ou pelo admin: o cliente nasce sem login. */

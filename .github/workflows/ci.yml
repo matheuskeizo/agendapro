@@ -6,7 +6,7 @@ permissions:
   contents: read
 
 jobs:
-  verificar:
+  api:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -18,3 +18,21 @@ jobs:
           cache: maven
       # unitários e integração; o Testcontainers usa o Docker que já vem no runner
       - run: mvn --batch-mode verify
+
+  telas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

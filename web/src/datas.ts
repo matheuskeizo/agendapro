@@ -1,0 +1,52 @@
+/**
+ * O dia e a hora mostrados são sempre os da empresa, não os do computador de quem olha.
+ * "dia" é texto AAAA-MM-DD, igual ao que a API recebe.
+ */
+export function hojeEm(fuso: string, agora = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: fuso }).format(agora)
+}
+
+export function somarDias(dia: string, quantos: number): string {
+  const data = new Date(`${dia}T00:00:00Z`)
+  data.setUTCDate(data.getUTCDate() + quantos)
+  return data.toISOString().slice(0, 10)
+}
+
+/** 1 = segunda, 7 = domingo, como na API. */
+export function diaDaSemana(dia: string): number {
+  return new Date(`${dia}T00:00:00Z`).getUTCDay() || 7
+}
+
+export function semanaDe(dia: string): string[] {
+  const segunda = somarDias(dia, 1 - diaDaSemana(dia))
+  return Array.from({ length: 7 }, (_, i) => somarDias(segunda, i))
+}
+
+export function escreverDia(dia: string, formato: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat('pt-BR', { ...formato, timeZone: 'UTC' }).format(new Date(`${dia}T00:00:00Z`))
+}
+
+export function hora(instante: string | Date, fuso: string): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: fuso,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(instante))
+}
+
+export function minutosDaHora(texto: string): number {
+  const [horas, minutos] = texto.split(':').map(Number)
+  return horas * 60 + minutos
+}
+
+/** Minutos desde a meia-noite do dia, na empresa. Passa de 1440 (ou fica negativo) se cair em outro dia. */
+export function minutosNoDia(instante: string | Date, dia: string, fuso: string): number {
+  const diaDoInstante = hojeEm(fuso, new Date(instante))
+  const diferenca = (Date.parse(diaDoInstante) - Date.parse(dia)) / 86_400_000
+  return diferenca * 1440 + minutosDaHora(hora(instante, fuso))
+}
+
+export function dinheiro(valor: number): string {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor)
+}

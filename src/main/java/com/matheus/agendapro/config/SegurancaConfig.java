@@ -52,6 +52,8 @@ public class SegurancaConfig {
                         .requestMatchers("/profissionais", "/profissionais/**").hasRole(Papel.ADMIN.name())
                         // /clientes/me vem antes: o cliente só enxerga a própria ficha, e as demais são da equipe
                         .requestMatchers("/clientes/me").hasRole(Papel.CLIENTE.name())
+                        .requestMatchers(HttpMethod.GET, "/clientes/nomes")
+                        .hasAnyRole(Papel.ADMIN.name(), Papel.RECEPCAO.name(), Papel.PROFISSIONAL.name())
                         .requestMatchers("/clientes", "/clientes/**")
                         .hasAnyRole(Papel.ADMIN.name(), Papel.RECEPCAO.name())
                         // encerrar o atendimento é da equipe; o resto de /agendamentos é de todos e o service filtra

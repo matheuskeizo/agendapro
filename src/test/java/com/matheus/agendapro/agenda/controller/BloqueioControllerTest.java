@@ -63,7 +63,7 @@ class BloqueioControllerTest {
     void deveListarPassandoOUsuarioLogadoParaOServicoDecidir() throws Exception {
         UsuarioLogado recepcao = new UsuarioLogado(2L, 3L, Papel.RECEPCAO);
         when(sessao.usuario()).thenReturn(recepcao);
-        when(service.listar(recepcao, 10L, 0, 50)).thenReturn(new PaginaResponse<>(List.of(new BloqueioResponse(
+        when(service.listar(recepcao, 10L, null, null, 0, 50)).thenReturn(new PaginaResponse<>(List.of(new BloqueioResponse(
                 4L, 10L, Instant.parse("2026-12-20T12:00:00Z"), Instant.parse("2026-12-20T21:00:00Z"), "Consulta")),
                 0, 50, 1, 1));
 

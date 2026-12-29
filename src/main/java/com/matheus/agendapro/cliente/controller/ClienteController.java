@@ -1,5 +1,7 @@
 package com.matheus.agendapro.cliente.controller;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,6 +17,7 @@ import com.matheus.agendapro.auth.SessaoAtual;
 import com.matheus.agendapro.auth.UsuarioLogado;
 import com.matheus.agendapro.cliente.dto.ClienteRequest;
 import com.matheus.agendapro.cliente.dto.ClienteResponse;
+import com.matheus.agendapro.cliente.dto.NomeDeClienteResponse;
 import com.matheus.agendapro.cliente.dto.PerfilDoClienteRequest;
 import com.matheus.agendapro.cliente.service.ClienteService;
 import com.matheus.agendapro.shared.dto.PaginaResponse;
@@ -50,6 +53,12 @@ public class ClienteController {
             @RequestParam(defaultValue = "0") int pagina,
             @RequestParam(defaultValue = "20") int tamanho) {
         return service.listar(sessao.usuario().empresaId(), ativo, busca, pagina, tamanho);
+    }
+
+    /** Para marcar um horário. O profissional também usa, por isso não traz telefone nem e-mail. */
+    @GetMapping("/nomes")
+    public List<NomeDeClienteResponse> buscarNomes(@RequestParam String busca) {
+        return service.buscarNomes(sessao.usuario().empresaId(), busca);
     }
 
     @GetMapping("/me")

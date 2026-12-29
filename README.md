@@ -8,6 +8,12 @@ Agendamento online para salões, clínicas e estúdios.
 
 **O que o AgendaPro faz:** mostra só os horários realmente livres, impede a marcação em dobro mesmo com duas pessoas clicando ao mesmo tempo e dá a cada pessoa da equipe só o acesso de que ela precisa. Várias empresas usam o mesmo sistema sem ver os dados umas das outras.
 
+![Duas clientes clicam no mesmo horário ao mesmo tempo: uma fica com ele e a outra recebe a lista atualizada](docs/img/disputa.gif)
+
+*Duas clientes, em navegadores separados, clicam em 13:15 ao mesmo tempo. Uma fica com o horário; a outra é avisada e já recebe a lista atualizada.*
+
+![Agenda do dia, com uma coluna e uma cor por profissional](docs/img/agenda.png)
+
 > Projeto de portfólio, com dados fictícios.
 
 ## Destaques
@@ -23,20 +29,22 @@ Agendamento online para salões, clínicas e estúdios.
 - [x] Serviços, profissionais, horários de trabalho e bloqueios
 - [x] Clientes, com autocadastro
 - [x] Agendamento sem conflito e CI
-- [ ] Interface em React: agenda em calendário e fluxo de marcar
+- [x] Interface em React: entrada, agenda do dia, marcar, remarcar e cancelar
+- [ ] Telas de cadastro: serviços, equipe, expediente e clientes
 - [ ] Suíte completa de isolamento e log de auditoria
 - [ ] E-mails e lista de espera, para preencher o horário que vagou
-- [ ] Painel do dono, demonstração online e prints
+- [ ] Painel do dono e demonstração online
 
 ## Stack
 
-Java 25, Spring Boot 4.1, Maven, PostgreSQL 17 com Flyway, Spring Security com JWT, Docker Compose e Testcontainers. Entram nas próximas fases: e-mail (Mailpit no desenvolvimento) e React com TypeScript.
+Java 25, Spring Boot 4.1, Maven, PostgreSQL 17 com Flyway, Spring Security com JWT, Docker Compose e Testcontainers. Na interface, React 19 com TypeScript, Vite, React Router e Vitest. O e-mail (Mailpit no desenvolvimento) entra nas próximas fases.
 
 ## Pré-requisitos
 
 - JDK 25
 - Maven 3.9 ou superior (o IntelliJ já traz um)
 - Docker com Docker Compose
+- Node.js 22.22 ou superior, para a interface
 
 ## Como rodar
 
@@ -59,6 +67,17 @@ mvn spring-boot:run
 
 Confira em <http://localhost:8081/actuator/health>. Deve responder `{"status":"UP"}`.
 
+Em outro terminal, suba a interface e abra <http://localhost:5173>:
+
+```bash
+cd web
+npm install
+npm run demo   # opcional: cria um salão fictício com equipe, clientes e agenda cheia
+npm run dev
+```
+
+O `npm run demo` usa só a API e mostra no fim os logins de cada papel.
+
 As portas padrão (5433, 8081, 8026 e 1026) são diferentes das do FinTrack de propósito, para os dois projetos rodarem juntos.
 
 ## Testes
@@ -69,7 +88,7 @@ mvn verify
 
 Os testes de integração (`*IT`) sobem a aplicação contra um PostgreSQL de verdade em container, então o Docker precisa estar ligado. O GitHub Actions roda o mesmo comando a cada push.
 
-Os de concorrência ficam em `ConcorrenciaDeAgendamentoIT`.
+Os de concorrência ficam em `ConcorrenciaDeAgendamentoIT`. Os da interface rodam com `npm test`, dentro de `web/`.
 
 ## API
 
@@ -96,7 +115,7 @@ Fase 2 (cadastros). Em toda rota que tem `{profissionalId}`, um profissional de 
 | `PUT /profissionais/{id}/servicos` | Admin | Define o conjunto de serviços que o profissional executa |
 | `GET /profissionais/{id}/horarios` | Qualquer usuário logado | Lista os horários de trabalho |
 | `POST`, `DELETE /profissionais/{id}/horarios[/{horarioId}]` | Admin ou o próprio profissional | Cria e remove horários de trabalho |
-| `GET /profissionais/{id}/bloqueios` | Admin, recepção ou o próprio profissional | Lista folgas e ausências |
+| `GET /profissionais/{id}/bloqueios` | Admin, recepção ou o próprio profissional | Lista folgas e ausências (`?de=` e `&ate=`, juntos, filtram o período) |
 | `POST`, `DELETE /profissionais/{id}/bloqueios[/{bloqueioId}]` | Admin ou o próprio profissional | Cria e remove bloqueios |
 
 Fase 3A (clientes). A empresa sai sempre do token, menos no autocadastro, que ainda não tem token e informa o código da empresa no corpo.
@@ -106,6 +125,7 @@ Fase 3A (clientes). A empresa sai sempre do token, menos no autocadastro, que ai
 | `POST /auth/cadastro` | Qualquer pessoa | O cliente cria a própria conta (código da empresa, nome, telefone, e-mail e senha) e já fica com ficha |
 | `POST /clientes` | Admin ou recepção | Cadastra um cliente sem login (nome e telefone obrigatórios, e-mail opcional) |
 | `GET /clientes` | Admin ou recepção | Lista (`?busca=` por nome, `?ativo=true`, paginado) |
+| `GET /clientes/nomes?busca=mar` | Admin, recepção ou profissional | Até 10 clientes ativos, só id e nome, para escolher quem será atendido |
 | `GET /clientes/{id}` | Admin ou recepção | Busca uma ficha |
 | `PUT /clientes/{id}` | Admin ou recepção | Altera a ficha; `"ativo": false` desativa (não existe apagar) |
 | `GET /clientes/me`, `PUT /clientes/me` | O próprio cliente | Vê e altera nome e telefone da própria ficha |
@@ -206,7 +226,7 @@ curl -s -X POST localhost:8081/agendamentos -H "Authorization: Bearer $TOKEN" -H
 - **Duração e preço são copiados na marcação.** Mudar o serviço depois não altera o que já foi combinado, nem ao remarcar.
 - **Antecedência:** o cliente cancela ou remarca até 2 horas antes (`agendapro.agendamento.antecedencia-minima`). Ao remarcar, conta o horário antigo. A equipe não tem esse limite.
 - **Bloqueio** não entra por cima de um horário já agendado.
-- **O profissional vê só o nome do cliente**, sem o id da ficha.
+- **O profissional vê só o nome do cliente** na agenda, sem telefone nem e-mail.
 - **Mudar o expediente** ou desativar um cadastro não mexe no que já está marcado.
 
 ### Como o horário fica com uma pessoa só
@@ -274,7 +294,7 @@ A primeira tabela já está valendo e é conferida por testes (`SegurancaConfigT
 | Concluir ou marcar falta | Sim | Na própria agenda | Sim | Não |
 | Criar a própria conta | Rota pública (`POST /auth/cadastro`) | | | |
 
-O profissional não vê fichas de clientes (telefone e e-mail são dado pessoal). Ele vê só o nome do cliente dentro da própria agenda.
+O profissional não vê fichas de clientes (telefone e e-mail são dado pessoal). Ele vê só o nome, na própria agenda e na busca para marcar um horário.
 
 Ainda não existe, mantido como proposta:
 
@@ -400,12 +420,23 @@ erDiagram
 | Cancelamento pelo cliente | Mínimo de 2 horas de antecedência; admin e recepção cancelam a qualquer hora | Dá tempo de oferecer o horário a outra pessoa |
 | Fora do escopo | Redis, WebSocket e microsserviços | Nenhum problema do projeto pede isso |
 
+### Decisões da interface
+
+| Tema | Decisão | Por quê |
+| --- | --- | --- |
+| Esconder por papel | A tela leva cada papel ao seu lugar, mas quem protege é a API | Qualquer pessoa pode chamar a API sem passar pela tela |
+| Onde fica o token | `sessionStorage` | Sobrevive ao recarregar e some ao fechar a aba. Um script malicioso na página conseguiria ler, e por isso o token vale só 1 hora |
+| Fuso | Dia e hora sempre os da empresa, nunca os do computador | Quem viaja não pode ver a agenda deslocada |
+| CORS | Não é liberado: no desenvolvimento, o Vite repassa `/api` para a API | Menos uma porta aberta |
+| Perder a disputa | A tela decide pelo `codigo` do erro, avisa e atualiza a lista | Quem perdeu continua de onde estava |
+
 ## Estrutura
 
 ```text
 .
 ├── docker-compose.yml     PostgreSQL e Mailpit
 ├── .env.example           modelo das variáveis (o .env não vai pro Git)
+├── web/                   interface em React (telas em src/paginas, dados de demonstração em scripts/)
 └── src/
     ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, servico, profissional, agenda, cliente, agendamento, config, shared
     ├── main/resources/    application.yml e migrações Flyway (db/migration)

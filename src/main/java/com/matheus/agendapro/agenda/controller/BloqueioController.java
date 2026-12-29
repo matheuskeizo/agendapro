@@ -1,5 +1,8 @@
 package com.matheus.agendapro.agenda.controller;
 
+import java.time.OffsetDateTime;
+
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,9 +38,11 @@ public class BloqueioController {
     @GetMapping
     public PaginaResponse<BloqueioResponse> listar(
             @PathVariable Long profissionalId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime de,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime ate,
             @RequestParam(defaultValue = "0") int pagina,
             @RequestParam(defaultValue = "50") int tamanho) {
-        return service.listar(sessao.usuario(), profissionalId, pagina, tamanho);
+        return service.listar(sessao.usuario(), profissionalId, de, ate, pagina, tamanho);
     }
 
     @PostMapping

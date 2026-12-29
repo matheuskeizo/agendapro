@@ -19,4 +19,7 @@ public interface BloqueioRepository extends JpaRepository<Bloqueio, Long> {
     /** Os bloqueios que cruzam [de, ate). A ordem dos parâmetros segue o nome: primeiro o fim da janela. */
     List<Bloqueio> findByEmpresaIdAndProfissionalIdAndInicioLessThanAndFimGreaterThan(
             Long empresaId, Long profissionalId, Instant ate, Instant de);
+
+    Page<Bloqueio> findByEmpresaIdAndProfissionalIdAndInicioLessThanAndFimGreaterThan(
+            Long empresaId, Long profissionalId, Instant ate, Instant de, Pageable pageable);
 }

@@ -208,7 +208,47 @@ class AgendamentosIT extends IntegracaoBase {
         pedirBloqueio(naSegunda("10:00"), naSegunda("10:30")).andExpect(status().isCreated());
     }
 
+    // ---------- consultas de apoio às telas ----------
+
+    @Test
+    void deveListarSoOsBloqueiosQueCruzamOPeriodo() throws Exception {
+        cadastrarBloqueio(admin, agendaDaBia, naSegunda("09:00"), naSegunda("10:00"));
+        cadastrarBloqueio(admin, agendaDaBia, naSegunda("11:00"), naSegunda("12:00"));
+        String de = OffsetDateTime.parse(naSegunda("09:30")).toInstant().toString();
+        String ate = OffsetDateTime.parse(naSegunda("11:00")).toInstant().toString();
+
+        bloqueios("?de=" + de + "&ate=" + ate).andExpect(jsonPath("$.totalElementos").value(1));
+        bloqueios("").andExpect(jsonPath("$.totalElementos").value(2));
+        bloqueios("?de=" + de).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("PARAMETRO_INVALIDO"));
+    }
+
+    @Test
+    void aEquipeProcuraClientesSoPeloNomeSemVerContato() throws Exception {
+        String outroAdmin = cadastrarEmpresaEEntrar("studio-luna", "lia@email.com");
+        cadastrarCliente(outroAdmin, "Maria da Outra", "21987654321", null);
+        Long desativada = cadastrarCliente(admin, "Maria Antiga", "1133335555", null);
+        jdbc.update("UPDATE cliente SET ativo = false WHERE id = ?", desativada);
+
+        nomes(bia, "mar").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nome").value("Maria Souza"))
+                .andExpect(jsonPath("$[0].id").value(maria))
+                .andExpect(jsonPath("$[0].telefone").doesNotExist());
+        // uma letra só devolveria a clientela inteira aos poucos
+        nomes(bia, "m").andExpect(status().isBadRequest());
+        nomes(joana, "mar").andExpect(status().isForbidden());
+    }
+
     // ---------- apoio ----------
+
+    private ResultActions bloqueios(String filtro) throws Exception {
+        return mvc.perform(get("/profissionais/" + agendaDaBia + "/bloqueios" + filtro)
+                .header(HttpHeaders.AUTHORIZATION, bearer(bia)));
+    }
+
+    private ResultActions nomes(String token, String busca) throws Exception {
+        return mvc.perform(get("/clientes/nomes?busca=" + busca).header(HttpHeaders.AUTHORIZATION, bearer(token)));
+    }
 
     private ResultActions livres(String token) throws Exception {
         return mvc.perform(get("/profissionais/" + agendaDaBia + "/horarios-livres?servicoId=" + corte + "&dia=" + dia())
