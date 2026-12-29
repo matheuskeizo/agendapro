@@ -1,27 +1,32 @@
 # AgendaPro
 
-Sistema de agendamentos para salões e clínicas, feito para estudar Java, Spring Boot e React. Cada empresa cadastra serviços, profissionais e horários, e os clientes marcam, remarcam e cancelam. Várias empresas usam o mesmo sistema sem ver os dados umas das outras.
+[![CI](https://github.com/matheuskeizo/agendapro/actions/workflows/ci.yml/badge.svg)](https://github.com/matheuskeizo/agendapro/actions/workflows/ci.yml)
 
-> Projeto de estudo, sem fins comerciais. Todos os dados são fictícios.
+Agendamento online para salões, clínicas e estúdios.
+
+**O problema:** quem marca horário por WhatsApp e caderno acaba colocando duas pessoas no mesmo horário e perde dinheiro quando alguém cancela em cima da hora.
+
+**O que o AgendaPro faz:** mostra só os horários realmente livres, impede a marcação em dobro mesmo com duas pessoas clicando ao mesmo tempo e dá a cada pessoa da equipe só o acesso de que ela precisa. Várias empresas usam o mesmo sistema sem ver os dados umas das outras.
+
+> Projeto de portfólio, com dados fictícios.
+
+## Destaques
+
+- **Nunca marca em dobro.** Quem garante é o PostgreSQL, com uma restrição de exclusão, e não só um `if` na aplicação. Um teste solta 8 requisições juntas para o mesmo horário, 10 vezes: sempre uma recebe 201 e sete recebem 409.
+- **O teste prova o que diz.** Retirando a restrição do banco, ele falha nas 10 repetições.
+- **Isolamento entre empresas.** Todas dividem o mesmo banco. Uma suíte tenta ler e alterar dados de uma empresa com o token de outra: id alheio responde 404, como se não existisse, e as listas só trazem o que é da própria empresa.
+- **Quatro papéis.** Admin, profissional, recepção e cliente, com cada permissão conferida por teste.
 
 ## Andamento
 
-- [x] Fase 0: planejamento e base
-- [x] Fase 1: empresas, usuários e login
-- [x] Fase 2: cadastros (serviços, profissionais, horários e bloqueios)
-- [x] Fase 3A: clientes (ficha, autocadastro e login do cliente)
-- [ ] Fase 3B: agendamento sem conflito
-- [ ] Fase 4: isolamento entre empresas e auditoria
-- [ ] Fase 5: notificações por e-mail
-- [ ] Fase 6: front-end em React
-- [ ] Fase 7: acabamento (CI, README final, demo)
-
-## O que o projeto quer mostrar
-
-- **Agendamento sem conflito.** Duas pessoas tentando o mesmo horário ao mesmo tempo: só uma consegue, e quem garante é o banco (restrição de exclusão do PostgreSQL), com teste de concorrência.
-- **Isolamento entre empresas.** Todas dividem o mesmo banco. Uma suíte de testes tenta ler, alterar e apagar dados de uma empresa usando o token de outra.
-- **Papéis e permissões.** Admin da empresa, profissional, recepção e cliente, cada um com o que pode fazer.
-- **Interface completa** em React, com calendário, cadastros e relatórios.
+- [x] Empresas, usuários e login com JWT
+- [x] Serviços, profissionais, horários de trabalho e bloqueios
+- [x] Clientes, com autocadastro
+- [x] Agendamento sem conflito e CI
+- [ ] Interface em React: agenda em calendário e fluxo de marcar
+- [ ] Suíte completa de isolamento e log de auditoria
+- [ ] E-mails e lista de espera, para preencher o horário que vagou
+- [ ] Painel do dono, demonstração online e prints
 
 ## Stack
 
@@ -62,7 +67,9 @@ As portas padrão (5433, 8081, 8026 e 1026) são diferentes das do FinTrack de p
 mvn verify
 ```
 
-Os testes de integração (`*IT`) sobem a aplicação contra um PostgreSQL de verdade em container, então o Docker precisa estar ligado.
+Os testes de integração (`*IT`) sobem a aplicação contra um PostgreSQL de verdade em container, então o Docker precisa estar ligado. O GitHub Actions roda o mesmo comando a cada push.
+
+Os de concorrência ficam em `ConcorrenciaDeAgendamentoIT`.
 
 ## API
 
@@ -102,6 +109,18 @@ Fase 3A (clientes). A empresa sai sempre do token, menos no autocadastro, que ai
 | `GET /clientes/{id}` | Admin ou recepção | Busca uma ficha |
 | `PUT /clientes/{id}` | Admin ou recepção | Altera a ficha; `"ativo": false` desativa (não existe apagar) |
 | `GET /clientes/me`, `PUT /clientes/me` | O próprio cliente | Vê e altera nome e telefone da própria ficha |
+
+Agendamentos (fase 3B). Os quatro papéis usam as mesmas rotas, e cada um alcança só o que lhe cabe.
+
+| Método e rota | Quem acessa | O que faz |
+| --- | --- | --- |
+| `GET /profissionais/{id}/horarios-livres?servicoId=1&dia=2027-01-04` | Qualquer usuário logado | Lista os inícios livres do dia, no fuso da empresa |
+| `POST /agendamentos` | Todos | Marca. A equipe informa o `clienteId`; o cliente marca só para si, e o profissional, só na própria agenda |
+| `GET /agendamentos?de=2027-01-04&ate=2027-01-10` | Todos | Lista o período (`&profissionalId=` opcional, paginado). Profissional e cliente recebem só os seus |
+| `GET /agendamentos/{id}` | Todos | Busca um agendamento |
+| `POST /agendamentos/{id}/cancelar` | Todos | Cancela e libera o horário |
+| `POST /agendamentos/{id}/remarcar` | Todos | Muda o início (`{"inicio": "..."}`) |
+| `POST /agendamentos/{id}/concluir`, `/faltou` | Admin, recepção ou o próprio profissional | Encerra o atendimento, depois do horário de início |
 
 Um passeio completo pela API:
 
@@ -148,15 +167,24 @@ curl -s localhost:8081/clientes/me -H "Authorization: Bearer $TOKEN_CLIENTE"
 curl -s -X POST localhost:8081/clientes -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"nome": "Maria Souza", "telefone": "(11) 3333-4444"}'
 curl -s "localhost:8081/clientes?busca=maria" -H "Authorization: Bearer $TOKEN"
+
+# 8. a cliente vê os horários livres de uma segunda-feira e marca às 9h (use uma segunda que ainda não passou)
+curl -s "localhost:8081/profissionais/1/horarios-livres?servicoId=1&dia=2027-01-04" -H "Authorization: Bearer $TOKEN_CLIENTE"
+curl -s -X POST localhost:8081/agendamentos -H "Authorization: Bearer $TOKEN_CLIENTE" -H 'Content-Type: application/json' \
+  -d '{"profissionalId": 1, "servicoId": 1, "inicio": "2027-01-04T09:00:00-03:00"}'
+
+# 9. a recepção tenta o mesmo horário para outra pessoa e recebe 409 HORARIO_OCUPADO
+curl -s -X POST localhost:8081/agendamentos -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"profissionalId": 1, "servicoId": 1, "clienteId": 2, "inicio": "2027-01-04T09:00:00-03:00"}'
 ```
 
 ### Regras dos cadastros
 
-- **Serviço:** o nome é único dentro da empresa, sem diferenciar maiúsculas de minúsculas ("Corte" e "corte" são o mesmo). Duração de 5 a 720 minutos, preço de 0 para cima com até 2 casas. Não se apaga, só se desativa, porque os agendamentos da Fase 3B vão apontar para ele.
+- **Serviço:** o nome é único dentro da empresa, sem diferenciar maiúsculas de minúsculas ("Corte" e "corte" são o mesmo). Duração de 5 a 720 minutos, preço de 0 para cima com até 2 casas. Não se apaga, só se desativa, porque os agendamentos apontam para ele.
 - **Profissional:** tem registro próprio e login opcional. Quando há `usuarioId`, o usuário precisa ser da mesma empresa, ter papel `PROFISSIONAL` e não estar ligado a outro profissional. Na atualização, mandar `usuarioId` em branco desfaz o vínculo e `ativo` em branco mantém o que já está.
 - **Serviços do profissional:** `PUT .../servicos` define o conjunto inteiro (lista vazia tira todos). Só a diferença é gravada.
 - **Horário de trabalho:** dia da semana de 1 (segunda) a 7 (domingo), horas `HH:mm` na hora local da empresa, início antes do fim. Dois horários do mesmo profissional no mesmo dia não podem se sobrepor, mas podem encostar (09:00 às 12:00 e 12:00 às 14:00). Quem barra é o banco, além da checagem na aplicação. O fim máximo é 23:59, porque `24:00` não existe em `HH:mm`.
-- **Bloqueio:** `inicio` e `fim` precisam do deslocamento de fuso (`-03:00` ou `Z`), são guardados como instantes em UTC e o início vem antes do fim. Bloqueios podem se cruzar. O conflito com agendamentos já marcados só passa a valer na Fase 3B, quando os agendamentos existirem.
+- **Bloqueio:** `inicio` e `fim` precisam do deslocamento de fuso (`-03:00` ou `Z`), são guardados como instantes em UTC e o início vem antes do fim. Bloqueios podem se cruzar. Não podem cobrir um horário já agendado: 409 até o agendamento ser cancelado ou remarcado.
 - **Só a própria agenda:** o profissional cria e apaga horários e bloqueios apenas do registro ligado ao seu login. Em agenda de colega, 403. Em agenda de profissional sem login, só o admin.
 
 ### Regras dos clientes
@@ -166,9 +194,26 @@ curl -s "localhost:8081/clientes?busca=maria" -H "Authorization: Bearer $TOKEN"
 - **Duas formas de existir:** a recepção cadastra o cliente sem login, ou o próprio cliente se cadastra em `POST /auth/cadastro`, que cria o login (papel `CLIENTE`) e a ficha na mesma transação, ou saem os dois ou nenhum.
 - **Autocadastro não assume ficha existente.** Ainda não há confirmação por e-mail (Fase 5), e ligar pela simples digitação de um e-mail deixaria qualquer pessoa tomar a ficha de outra. Então um e-mail que já está em uso, em login ou em ficha, recebe 409 `EMAIL_JA_CADASTRADO`. Consequência conhecida: quem a recepção já cadastrou com e-mail não consegue se autocadastrar com ele.
 - **Quem tem login:** o e-mail da ficha é o do login e não muda pela ficha (400). O nome acompanha nos dois lugares. Desativar a ficha desativa o login (e reativar reativa), e o cliente passa a receber 401 no login. O token que ele já tem vale até expirar.
-- **Só desativa, não apaga:** os agendamentos da Fase 3B vão apontar para o cliente.
+- **Só desativa, não apaga:** os agendamentos apontam para o cliente.
 - **Busca por nome** sem diferenciar maiúsculas, e `%` ou `_` na busca valem como caracteres comuns.
 - **Rota pública:** o autocadastro é a única rota de escrita em que a empresa vem do corpo (o código) e não do token. Código que não existe responde 404 `EMPRESA_NAO_ENCONTRADA`. Ainda não há limite de tentativas por IP (Fase 7).
+
+### Regras dos agendamentos
+
+- **Só dentro do expediente**, para todos os papéis. Para atender fora dele, o admin ou o profissional ajusta o expediente antes.
+- **Grade de 15 minutos**, contada do início de cada expediente. O serviço precisa caber inteiro em um mesmo expediente.
+- **O início conta e o fim não:** 10:00 às 10:30 e 10:30 às 11:00 convivem. Só o cancelado libera o horário.
+- **Duração e preço são copiados na marcação.** Mudar o serviço depois não altera o que já foi combinado, nem ao remarcar.
+- **Antecedência:** o cliente cancela ou remarca até 2 horas antes (`agendapro.agendamento.antecedencia-minima`). Ao remarcar, conta o horário antigo. A equipe não tem esse limite.
+- **Bloqueio** não entra por cima de um horário já agendado.
+- **O profissional vê só o nome do cliente**, sem o id da ficha.
+- **Mudar o expediente** ou desativar um cadastro não mexe no que já está marcado.
+
+### Como o horário fica com uma pessoa só
+
+1. **Aplicação:** confere o expediente, os bloqueios e os agendamentos, e recusa cedo com uma mensagem clara.
+2. **Banco:** se duas requisições passam juntas pela conferência, a restrição `ex_agendamento_sem_sobreposicao` deixa só uma gravar. Às vezes as duas ficam esperando uma pela outra e o PostgreSQL encerra uma por deadlock. Nos dois casos, quem perde recebe 409 `HORARIO_OCUPADO`.
+3. **Trava para os bloqueios:** a restrição só enxerga a tabela de agendamentos. Por isso, quem agenda pega uma trava compartilhada na linha do profissional e quem bloqueia pega a exclusiva: um espera o outro.
 
 ### Como o login funciona
 
@@ -189,12 +234,12 @@ Todo erro vem como `application/problem+json`, com um `codigo` estável para o f
 | --- | --- | --- |
 | 400 | `DADOS_INVALIDOS` | Campos faltando ou fora do formato (a lista vem em `erros`) |
 | 400 | `CORPO_INVALIDO` | Corpo ausente, JSON quebrado ou valor de formato inválido |
-| 400 | `PARAMETRO_INVALIDO` | Paginação fora do limite, id ou filtro com tipo errado, fuso horário inexistente, papel que a rota não cria, usuário ou serviço que não existe na empresa, início depois do fim, telefone fora do padrão, e-mail de cliente com login alterado pela ficha |
+| 400 | `PARAMETRO_INVALIDO` | Parâmetro obrigatório ausente, horário que já passou ou fora do expediente, serviço que o profissional não executa, cadastro desativado, paginação fora do limite, id ou filtro com tipo errado, fuso horário inexistente, papel que a rota não cria, usuário ou serviço que não existe na empresa, início depois do fim, telefone fora do padrão, e-mail de cliente com login alterado pela ficha |
 | 401 | `CREDENCIAIS_INVALIDAS` | Login recusado |
 | 401 | `NAO_AUTENTICADO` | Token ausente, inválido ou expirado |
 | 403 | `ACESSO_NEGADO` | Token válido, mas o papel não pode usar a rota |
 | 404 | `USUARIO_NAO_ENCONTRADO` | O usuário do token não existe mais |
-| 404 | `SERVICO_NAO_ENCONTRADO`, `PROFISSIONAL_NAO_ENCONTRADO`, `HORARIO_NAO_ENCONTRADO`, `BLOQUEIO_NAO_ENCONTRADO`, `CLIENTE_NAO_ENCONTRADO` | Não existe com esse id na sua empresa (inclui os que são de outra empresa) |
+| 404 | `SERVICO_NAO_ENCONTRADO`, `PROFISSIONAL_NAO_ENCONTRADO`, `HORARIO_NAO_ENCONTRADO`, `BLOQUEIO_NAO_ENCONTRADO`, `CLIENTE_NAO_ENCONTRADO`, `AGENDAMENTO_NAO_ENCONTRADO` | Não existe com esse id na sua empresa (inclui os que são de outra empresa) |
 | 404 | `EMPRESA_NAO_ENCONTRADA` | No autocadastro, não existe empresa com o código informado |
 | 409 | `CODIGO_DE_EMPRESA_EM_USO` | Já existe empresa com esse código |
 | 409 | `EMAIL_JA_CADASTRADO` | Já existe usuário (ou, no autocadastro, cliente) com esse e-mail nesta empresa |
@@ -202,11 +247,16 @@ Todo erro vem como `application/problem+json`, com um `codigo` estável para o f
 | 409 | `NOME_DE_SERVICO_EM_USO` | Já existe serviço com esse nome nesta empresa |
 | 409 | `USUARIO_JA_VINCULADO` | O usuário já está ligado a outro profissional |
 | 409 | `HORARIO_SOBREPOSTO` | O horário se sobrepõe a outro do mesmo profissional no mesmo dia |
+| 409 | `HORARIO_OCUPADO` | O horário já está agendado ou bloqueado, ou alguém marcou primeiro |
+| 409 | `BLOQUEIO_SOBRE_AGENDAMENTO` | O bloqueio cobriria um horário já agendado |
+| 409 | `ANTECEDENCIA_MINIMA` | O cliente tentou cancelar ou remarcar em cima da hora |
+| 409 | `AGENDAMENTO_ENCERRADO` | O agendamento já foi cancelado, concluído ou marcado como falta |
+| 409 | `AGENDAMENTO_NAO_INICIADO` | Tentativa de concluir ou marcar falta antes do início |
 | 500 | `ERRO_INTERNO` | Falha inesperada (o detalhe vai só para o log) |
 
 ## Papéis e permissões
 
-A primeira tabela já está valendo e é conferida por testes (`SegurancaConfigTest` cobre cada papel em cada rota, e `PermissoesDaAgendaIT` e `ClientesIT` rodam com token de verdade). Quem não pode recebe 403, e quem é de outra empresa recebe 404.
+A primeira tabela já está valendo e é conferida por testes (`SegurancaConfigTest` cobre cada papel em cada rota, e `PermissoesDaAgendaIT`, `ClientesIT` e `AgendamentosIT` rodam com token de verdade). Quem não pode recebe 403, e quem é de outra empresa recebe 404.
 
 | Ação | Admin da empresa | Profissional | Recepção | Cliente |
 | --- | --- | --- | --- | --- |
@@ -218,23 +268,24 @@ A primeira tabela já está valendo e é conferida por testes (`SegurancaConfigT
 | Ver bloqueios | De todos | Só os seus | De todos | Não |
 | Cadastrar e alterar fichas de clientes | Sim | Não | Sim | Só a própria (nome e telefone) |
 | Ver fichas de clientes | Todas | Não | Todas | Só a própria |
+| Ver a agenda | De todos | Só a sua | De todos | Só os seus agendamentos |
+| Criar agendamento | Sim | Na própria agenda | Para qualquer cliente | Só para si |
+| Cancelar ou remarcar | Sim | Na própria agenda | Sim | Só os seus, até 2 horas antes |
+| Concluir ou marcar falta | Sim | Na própria agenda | Sim | Não |
 | Criar a própria conta | Rota pública (`POST /auth/cadastro`) | | | |
 
-O profissional não vê fichas de clientes (telefone e e-mail são dado pessoal). Na Fase 3B ele vai ver só o nome do cliente dentro da própria agenda.
+O profissional não vê fichas de clientes (telefone e e-mail são dado pessoal). Ele vê só o nome do cliente dentro da própria agenda.
 
-Ainda não existe (Fase 3B em diante), mantido como proposta:
+Ainda não existe, mantido como proposta:
 
 | Ação | Admin da empresa | Profissional | Recepção | Cliente |
 | --- | --- | --- | --- | --- |
-| Ver a agenda | De todos | Só a sua | De todos | Só os seus agendamentos |
-| Criar agendamento | Sim | Na própria agenda | Para qualquer cliente | Só para si |
-| Cancelar ou remarcar | Sim | Na própria agenda | Sim | Só os seus, respeitando a antecedência mínima |
 | Ver relatórios | Sim | Não | Não | Não |
 | Ver o log de auditoria | Sim | Não | Não | Não |
 
 ## Modelo de dados
 
-`empresa` e `usuario` existem desde a V2; `servico`, `profissional`, `profissional_servico`, `horario_de_trabalho` e `bloqueio` vieram na V3, e `cliente` na V4. Agendamento, notificação e auditoria ainda são rascunho. Toda tabela, menos `empresa`, carrega também `empresa_id` (omitido no desenho para não poluir).
+`empresa` e `usuario` existem desde a V2; `servico`, `profissional`, `profissional_servico`, `horario_de_trabalho` e `bloqueio` vieram na V3, `cliente` na V4 e `agendamento` na V5. Notificação e auditoria ainda são rascunho. Toda tabela, menos `empresa`, carrega também `empresa_id` (omitido no desenho para não poluir).
 
 ```mermaid
 erDiagram
@@ -315,7 +366,8 @@ erDiagram
         bigint cliente_id FK
         bigint servico_id FK
         timestamptz inicio
-        timestamptz fim
+        timestamptz fim "sem sobreposição por profissional"
+        numeric preco "copiado do serviço na marcação"
         varchar status "AGENDADO, CONCLUIDO, CANCELADO ou FALTOU"
     }
 ```
@@ -330,6 +382,7 @@ erDiagram
 | Login | Código da empresa + e-mail + senha | O e-mail só é único dentro da empresa |
 | Falha de login | Sempre a mesma resposta e o mesmo custo de BCrypt | Não revela quais empresas e e-mails existem |
 | Conflito de horário | Garantido no banco por restrição de exclusão (`btree_gist`), além da checagem na aplicação | Só validar na aplicação falha quando duas requisições chegam juntas |
+| Bloqueio contra agendamento | Trava na linha do profissional: compartilhada para agendar, exclusiva para bloquear | A restrição de exclusão não compara duas tabelas |
 | Intervalos | O início conta e o fim não | 10h00 às 10h30 e 10h30 às 11h00 convivem |
 | Horários | `TIMESTAMPTZ`, com fuso por empresa | "9h" depende de onde a empresa fica |
 | Duração | Definida por serviço | Deixa o cálculo de horários livres interessante |
@@ -337,14 +390,14 @@ erDiagram
 | Dado de outra empresa | 404, nunca 403 | 403 confirmaria que o id existe. A resposta é igual à de um id que não existe |
 | Duas camadas de permissão | Papel e rota no `SegurancaConfig`; "só a própria agenda" no service | A primeira regra não precisa do banco, a segunda depende do dado |
 | Ligações entre tabelas | Chaves estrangeiras compostas `(id, empresa_id)` | O banco recusa ligar um horário de uma empresa a um profissional de outra, mesmo que a aplicação erre |
-| Apagar | Serviço e profissional se desativam; horário e bloqueio se apagam | Agendamentos futuros vão apontar para serviço e profissional |
+| Apagar | Serviço e profissional se desativam; horário e bloqueio se apagam | Os agendamentos apontam para serviço e profissional |
 | Horário de trabalho | `TIME` na hora local da empresa; bloqueio em `TIMESTAMPTZ` | O expediente se repete toda semana na hora do relógio, a folga é um momento específico |
 | Cliente | Pode ter login próprio (autocadastro) ou ser cadastrado só pela recepção | Mais realista, e custa pouco |
 | Autocadastro | Rota pública que cria login `CLIENTE` e ficha numa transação e nunca assume uma ficha existente | Sem confirmação por e-mail, ligar pelo e-mail deixaria alguém tomar a ficha (e o histórico) de outra pessoa. A confirmação entra na Fase 5 |
 | Ficha de cliente | Só admin e recepção; o cliente só a própria, em `/clientes/me` | Telefone e e-mail são dado pessoal, e o profissional só precisa do nome na agenda |
 | Login segue a ficha | Desativar a ficha desativa o login; o e-mail do login não muda pela ficha | Um cliente desativado não pode continuar entrando, e e-mail e login divergentes o deixariam sem acesso |
 | Telefone | Só dígitos, 10 ou 11, DDD sem zero à frente | Um formato só no banco, e a tela formata como quiser |
-| Cancelamento pelo cliente | Mínimo de 2 horas de antecedência; admin e recepção cancelam a qualquer hora | Regra de negócio confirmada para a Fase 3B |
+| Cancelamento pelo cliente | Mínimo de 2 horas de antecedência; admin e recepção cancelam a qualquer hora | Dá tempo de oferecer o horário a outra pessoa |
 | Fora do escopo | Redis, WebSocket e microsserviços | Nenhum problema do projeto pede isso |
 
 ## Estrutura
@@ -354,7 +407,7 @@ erDiagram
 ├── docker-compose.yml     PostgreSQL e Mailpit
 ├── .env.example           modelo das variáveis (o .env não vai pro Git)
 └── src/
-    ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, servico, profissional, agenda, cliente, config, shared
+    ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, servico, profissional, agenda, cliente, agendamento, config, shared
     ├── main/resources/    application.yml e migrações Flyway (db/migration)
     └── test/              testes (integração em integracao/)
 ```

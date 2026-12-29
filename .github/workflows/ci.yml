@@ -1,0 +1,20 @@
+name: CI
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      # unitários e integração; o Testcontainers usa o Docker que já vem no runner
+      - run: mvn --batch-mode verify
