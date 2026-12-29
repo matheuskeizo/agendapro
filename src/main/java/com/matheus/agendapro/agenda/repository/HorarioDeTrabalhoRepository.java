@@ -1,6 +1,7 @@
 package com.matheus.agendapro.agenda.repository;
 
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -21,4 +22,7 @@ public interface HorarioDeTrabalhoRepository extends JpaRepository<HorarioDeTrab
      */
     boolean existsByEmpresaIdAndProfissionalIdAndDiaDaSemanaAndHoraInicioLessThanAndHoraFimGreaterThan(
             Long empresaId, Long profissionalId, short diaDaSemana, LocalTime fim, LocalTime inicio);
+
+    List<HorarioDeTrabalho> findByEmpresaIdAndProfissionalIdAndDiaDaSemanaOrderByHoraInicio(
+            Long empresaId, Long profissionalId, short diaDaSemana);
 }

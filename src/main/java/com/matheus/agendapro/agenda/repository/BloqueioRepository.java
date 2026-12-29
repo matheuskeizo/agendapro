@@ -1,5 +1,7 @@
 package com.matheus.agendapro.agenda.repository;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -13,4 +15,8 @@ public interface BloqueioRepository extends JpaRepository<Bloqueio, Long> {
     Page<Bloqueio> findByEmpresaIdAndProfissionalId(Long empresaId, Long profissionalId, Pageable pageable);
 
     Optional<Bloqueio> findByIdAndProfissionalIdAndEmpresaId(Long id, Long profissionalId, Long empresaId);
+
+    /** Os bloqueios que cruzam [de, ate). A ordem dos parâmetros segue o nome: primeiro o fim da janela. */
+    List<Bloqueio> findByEmpresaIdAndProfissionalIdAndInicioLessThanAndFimGreaterThan(
+            Long empresaId, Long profissionalId, Instant ate, Instant de);
 }

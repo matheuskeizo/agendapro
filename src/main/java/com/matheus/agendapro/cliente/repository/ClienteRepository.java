@@ -1,5 +1,7 @@
 package com.matheus.agendapro.cliente.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -28,4 +30,6 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
     boolean existsByEmpresaIdAndEmail(Long empresaId, String email);
 
     boolean existsByEmpresaIdAndEmailAndIdNot(Long empresaId, String email, Long id);
+
+    List<Cliente> findByEmpresaIdAndIdIn(Long empresaId, Collection<Long> ids);
 }

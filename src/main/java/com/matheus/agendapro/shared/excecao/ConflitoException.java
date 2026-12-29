@@ -34,6 +34,35 @@ public class ConflitoException extends RuntimeException {
                 "Já existe um cliente com esse e-mail nesta empresa.");
     }
 
+    public static ConflitoException horarioOcupado() {
+        return new ConflitoException(
+                "HORARIO_OCUPADO", "Horário ocupado", "Esse horário não está mais livre. Escolha outro.");
+    }
+
+    public static ConflitoException antecedenciaMinima() {
+        return new ConflitoException(
+                "ANTECEDENCIA_MINIMA", "Antecedência mínima",
+                "Está muito em cima da hora para cancelar ou remarcar por aqui. Fale com a recepção.");
+    }
+
+    public static ConflitoException agendamentoEncerrado() {
+        return new ConflitoException(
+                "AGENDAMENTO_ENCERRADO", "Agendamento encerrado",
+                "Esse agendamento já foi cancelado ou encerrado e não pode mais mudar.");
+    }
+
+    public static ConflitoException agendamentoNaoIniciado() {
+        return new ConflitoException(
+                "AGENDAMENTO_NAO_INICIADO", "Agendamento não iniciado",
+                "Só dá para concluir ou marcar falta depois do horário de início.");
+    }
+
+    public static ConflitoException bloqueioSobreAgendamento() {
+        return new ConflitoException(
+                "BLOQUEIO_SOBRE_AGENDAMENTO", "Bloqueio sobre agendamento",
+                "Já existe agendamento nesse período. Cancele ou remarque antes de bloquear.");
+    }
+
     public String getCodigo() {
         return codigo;
     }

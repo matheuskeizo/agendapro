@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -31,9 +33,13 @@ import com.matheus.agendapro.agenda.dto.BloqueioRequest;
 import com.matheus.agendapro.agenda.dto.BloqueioResponse;
 import com.matheus.agendapro.agenda.model.Bloqueio;
 import com.matheus.agendapro.agenda.repository.BloqueioRepository;
+import com.matheus.agendapro.agendamento.model.StatusDoAgendamento;
+import com.matheus.agendapro.agendamento.repository.AgendamentoRepository;
 import com.matheus.agendapro.auth.UsuarioLogado;
+import com.matheus.agendapro.profissional.repository.ProfissionalRepository;
 import com.matheus.agendapro.profissional.service.AcessoAoProfissional;
 import com.matheus.agendapro.shared.dto.PaginaResponse;
+import com.matheus.agendapro.shared.excecao.ConflitoException;
 import com.matheus.agendapro.shared.excecao.ParametroInvalidoException;
 import com.matheus.agendapro.shared.excecao.RecursoNaoEncontradoException;
 import com.matheus.agendapro.usuario.model.Papel;
@@ -50,13 +56,19 @@ class BloqueioServiceTest {
     private BloqueioRepository bloqueios;
 
     @Mock
+    private AgendamentoRepository agendamentos;
+
+    @Mock
+    private ProfissionalRepository profissionais;
+
+    @Mock
     private AcessoAoProfissional acesso;
 
     private BloqueioService service;
 
     @BeforeEach
     void configurar() {
-        service = new BloqueioService(bloqueios, acesso, Clock.fixed(AGORA, ZoneOffset.UTC));
+        service = new BloqueioService(bloqueios, agendamentos, profissionais, acesso, Clock.fixed(AGORA, ZoneOffset.UTC));
     }
 
     // ---------- listar ----------
@@ -147,6 +159,26 @@ class BloqueioServiceTest {
                 ADMIN, PROFISSIONAL_ID, new BloqueioRequest(hora.plusHours(1), hora, null)))
                 .isInstanceOf(ParametroInvalidoException.class);
 
+        verify(bloqueios, never()).save(any());
+    }
+
+    @Test
+    void deveTravarOProfissionalAntesDeProcurarAgendamentosERecusarSeHouver() {
+        OffsetDateTime inicio = OffsetDateTime.parse("2026-12-20T09:00:00-03:00");
+        OffsetDateTime fim = OffsetDateTime.parse("2026-12-20T10:00:00-03:00");
+        when(agendamentos.existsByEmpresaIdAndProfissionalIdAndStatusNotAndInicioLessThanAndFimGreaterThan(
+                EMPRESA_ID, PROFISSIONAL_ID, StatusDoAgendamento.CANCELADO, fim.toInstant(), inicio.toInstant()))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.cadastrar(ADMIN, PROFISSIONAL_ID, new BloqueioRequest(inicio, fim, null)))
+                .isInstanceOf(ConflitoException.class)
+                .extracting(e -> ((ConflitoException) e).getCodigo())
+                .isEqualTo("BLOQUEIO_SOBRE_AGENDAMENTO");
+
+        InOrder ordem = inOrder(profissionais, agendamentos);
+        ordem.verify(profissionais).travarParaBloquear(PROFISSIONAL_ID, EMPRESA_ID);
+        ordem.verify(agendamentos).existsByEmpresaIdAndProfissionalIdAndStatusNotAndInicioLessThanAndFimGreaterThan(
+                any(), any(), any(), any(), any());
         verify(bloqueios, never()).save(any());
     }
 

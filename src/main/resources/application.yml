@@ -21,6 +21,9 @@ agendapro:
       segredo: ${JWT_SECRET}
       expiracao: 1h
       emissor: agendapro
+  agendamento:
+    # o cliente cancela ou remarca sozinho até este tempo antes do horário; a equipe, a qualquer hora
+    antecedencia-minima: 2h
 
 management:
   endpoints:

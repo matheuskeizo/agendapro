@@ -12,4 +12,6 @@ public interface ProfissionalServicoRepository extends JpaRepository<Profissiona
     List<ProfissionalServico> findByEmpresaIdAndProfissionalId(Long empresaId, Long profissionalId);
 
     List<ProfissionalServico> findByEmpresaIdAndProfissionalIdIn(Long empresaId, Collection<Long> profissionalIds);
+
+    boolean existsByEmpresaIdAndProfissionalIdAndServicoId(Long empresaId, Long profissionalId, Long servicoId);
 }

@@ -54,6 +54,10 @@ public class SegurancaConfig {
                         .requestMatchers("/clientes/me").hasRole(Papel.CLIENTE.name())
                         .requestMatchers("/clientes", "/clientes/**")
                         .hasAnyRole(Papel.ADMIN.name(), Papel.RECEPCAO.name())
+                        // encerrar o atendimento é da equipe; o resto de /agendamentos é de todos e o service filtra
+                        .requestMatchers(
+                                HttpMethod.POST, "/agendamentos/*/concluir", "/agendamentos/*/faltou")
+                        .hasAnyRole(Papel.ADMIN.name(), Papel.RECEPCAO.name(), Papel.PROFISSIONAL.name())
                         .anyRequest().authenticated())
                 .exceptionHandling(excecoes -> excecoes
                         .authenticationEntryPoint(erros)

@@ -326,4 +326,55 @@ class IsolamentoEntreEmpresasIT extends IntegracaoBase {
                 empresaB, usuarioBiaA))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
+
+    // ---------- agendamentos ----------
+
+    @Test
+    void naoDeveVerNemMexerNoAgendamentoDeOutraEmpresa() throws Exception {
+        Long agendamentoA = agendar(adminA, profissionalA, servicoA, clienteA, naSegunda("09:00"));
+
+        mvc.perform(get("/agendamentos/" + agendamentoA).header(HttpHeaders.AUTHORIZATION, bearer(adminB)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("AGENDAMENTO_NAO_ENCONTRADO"));
+        for (String acao : new String[] {"cancelar", "concluir", "faltou", "remarcar"}) {
+            mvc.perform(post("/agendamentos/" + agendamentoA + "/" + acao).header(HttpHeaders.AUTHORIZATION, bearer(adminB))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"inicio\":\"" + naSegunda("10:00") + "\"}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.codigo").value("AGENDAMENTO_NAO_ENCONTRADO"));
+        }
+
+        assertThat(contar("SELECT count(*) FROM agendamento WHERE id = ? AND status = 'AGENDADO' AND inicio = ?::timestamptz",
+                agendamentoA, naSegunda("09:00"))).isEqualTo(1);
+    }
+
+    @Test
+    void naoDeveAgendarComDadosDeOutraEmpresa() throws Exception {
+        vincularServicos(adminB, profissionalB, servicoB);
+        cadastrarHorario(adminB, profissionalB, 1, "09:00", "12:00");
+
+        pedirAgendamento(adminB, profissionalA, servicoB, clienteB, naSegunda("09:00"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("PROFISSIONAL_NAO_ENCONTRADO"));
+        pedirAgendamento(adminB, profissionalB, servicoA, clienteB, naSegunda("09:00"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("SERVICO_NAO_ENCONTRADO"));
+        pedirAgendamento(adminB, profissionalB, servicoB, clienteA, naSegunda("09:00"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("CLIENTE_NAO_ENCONTRADO"));
+
+        assertThat(contar("SELECT count(*) FROM agendamento")).isZero();
+    }
+
+    @Test
+    void naoDeveVazarAgendaNemHorariosLivresDeOutraEmpresa() throws Exception {
+        agendar(adminA, profissionalA, servicoA, clienteA, naSegunda("09:00"));
+        String dia = naSegunda("09:00").substring(0, 10);
+
+        mvc.perform(get("/agendamentos?de=" + dia + "&ate=" + dia).header(HttpHeaders.AUTHORIZATION, bearer(adminB)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(0));
+        mvc.perform(get("/agendamentos?de=" + dia + "&ate=" + dia + "&profissionalId=" + profissionalA)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(adminB)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/profissionais/" + profissionalA + "/horarios-livres?servicoId=" + servicoA + "&dia=" + dia)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(adminB)))
+                .andExpect(status().isNotFound());
+    }
 }

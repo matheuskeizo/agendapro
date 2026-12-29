@@ -13,26 +13,39 @@ import com.matheus.agendapro.agenda.dto.BloqueioRequest;
 import com.matheus.agendapro.agenda.dto.BloqueioResponse;
 import com.matheus.agendapro.agenda.model.Bloqueio;
 import com.matheus.agendapro.agenda.repository.BloqueioRepository;
+import com.matheus.agendapro.agendamento.model.StatusDoAgendamento;
+import com.matheus.agendapro.agendamento.repository.AgendamentoRepository;
 import com.matheus.agendapro.auth.UsuarioLogado;
+import com.matheus.agendapro.profissional.repository.ProfissionalRepository;
 import com.matheus.agendapro.profissional.service.AcessoAoProfissional;
 import com.matheus.agendapro.shared.Paginacao;
 import com.matheus.agendapro.shared.dto.PaginaResponse;
+import com.matheus.agendapro.shared.excecao.ConflitoException;
 import com.matheus.agendapro.shared.excecao.ParametroInvalidoException;
 import com.matheus.agendapro.shared.excecao.RecursoNaoEncontradoException;
 
 /**
- * Bloqueios podem se sobrepor (duas folgas que se cruzam não fazem mal). O conflito com agendamentos
- * já marcados só passa a existir na fase 3, quando os agendamentos existirem.
+ * Bloqueios podem se sobrepor (duas folgas que se cruzam não fazem mal), mas não podem cobrir um horário
+ * já agendado.
  */
 @Service
 public class BloqueioService {
 
     private final BloqueioRepository bloqueios;
+    private final AgendamentoRepository agendamentos;
+    private final ProfissionalRepository profissionais;
     private final AcessoAoProfissional acesso;
     private final Clock relogio;
 
-    public BloqueioService(BloqueioRepository bloqueios, AcessoAoProfissional acesso, Clock relogio) {
+    public BloqueioService(
+            BloqueioRepository bloqueios,
+            AgendamentoRepository agendamentos,
+            ProfissionalRepository profissionais,
+            AcessoAoProfissional acesso,
+            Clock relogio) {
         this.bloqueios = bloqueios;
+        this.agendamentos = agendamentos;
+        this.profissionais = profissionais;
         this.acesso = acesso;
         this.relogio = relogio;
     }
@@ -54,6 +67,13 @@ public class BloqueioService {
         Instant fim = request.fim().toInstant();
         if (!inicio.isBefore(fim)) {
             throw new ParametroInvalidoException("O início do bloqueio deve ser anterior ao fim.");
+        }
+
+        // a exclusão do banco só olha a tabela de agendamentos; aqui quem impede a corrida é a trava
+        profissionais.travarParaBloquear(profissionalId, logado.empresaId());
+        if (agendamentos.existsByEmpresaIdAndProfissionalIdAndStatusNotAndInicioLessThanAndFimGreaterThan(
+                logado.empresaId(), profissionalId, StatusDoAgendamento.CANCELADO, fim, inicio)) {
+            throw ConflitoException.bloqueioSobreAgendamento();
         }
 
         Bloqueio novo = new Bloqueio(

@@ -185,6 +185,8 @@ class SegurancaConfigTest {
         new Regra("POST", "/profissionais/1/horarios", ADMIN_E_PROFISSIONAL),
         new Regra("DELETE", "/profissionais/1/horarios/5", ADMIN_E_PROFISSIONAL),
 
+        new Regra("GET", "/profissionais/1/horarios-livres", QUALQUER_PAPEL),
+
         new Regra("GET", "/profissionais/1/bloqueios", EQUIPE),
         new Regra("POST", "/profissionais/1/bloqueios", ADMIN_E_PROFISSIONAL),
         new Regra("DELETE", "/profissionais/1/bloqueios/5", ADMIN_E_PROFISSIONAL),
@@ -196,6 +198,14 @@ class SegurancaConfigTest {
         new Regra("DELETE", "/clientes/1", ADMIN_E_RECEPCAO),
         new Regra("GET", "/clientes/me", SO_CLIENTE),
         new Regra("PUT", "/clientes/me", SO_CLIENTE),
+
+        new Regra("GET", "/agendamentos", QUALQUER_PAPEL),
+        new Regra("POST", "/agendamentos", QUALQUER_PAPEL),
+        new Regra("GET", "/agendamentos/1", QUALQUER_PAPEL),
+        new Regra("POST", "/agendamentos/1/cancelar", QUALQUER_PAPEL),
+        new Regra("POST", "/agendamentos/1/remarcar", QUALQUER_PAPEL),
+        new Regra("POST", "/agendamentos/1/concluir", EQUIPE),
+        new Regra("POST", "/agendamentos/1/faltou", EQUIPE),
     };
 
     @Test
@@ -392,7 +402,8 @@ class SegurancaConfigTest {
 
         @RequestMapping(
                 path = {"/servicos", "/servicos/1", "/profissionais", "/profissionais/1", "/profissionais/1/servicos",
-                        "/profissionais/1/horarios", "/profissionais/1/horarios/5", "/profissionais/1/bloqueios",
+                        "/profissionais/1/horarios", "/profissionais/1/horarios/5",
+                        "/profissionais/1/horarios-livres", "/profissionais/1/bloqueios",
                         "/profissionais/1/bloqueios/5"},
                 method = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE})
         String rotasDaAgenda() {
@@ -403,6 +414,14 @@ class SegurancaConfigTest {
                 path = {"/clientes", "/clientes/1", "/clientes/me"},
                 method = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE})
         String rotasDeClientes() {
+            return "ok";
+        }
+
+        @RequestMapping(
+                path = {"/agendamentos", "/agendamentos/1", "/agendamentos/1/cancelar", "/agendamentos/1/remarcar",
+                        "/agendamentos/1/concluir", "/agendamentos/1/faltou"},
+                method = {RequestMethod.GET, RequestMethod.POST})
+        String rotasDeAgendamentos() {
             return "ok";
         }
 

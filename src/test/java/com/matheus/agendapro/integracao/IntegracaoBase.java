@@ -5,6 +5,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
+
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -199,6 +205,35 @@ abstract class IntegracaoBase {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return idDe(resposta);
+    }
+
+    // ---------- atalhos da fase 3B ----------
+
+    /** A próxima segunda-feira na hora de Brasília: sempre no futuro, com qualquer data de execução. */
+    protected static String naSegunda(String hora) {
+        return LocalDate.now(ZoneId.of("America/Sao_Paulo")).with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+                + "T" + hora + ":00-03:00";
+    }
+
+    /** clienteId pode ser null: o cliente logado marca para si. */
+    protected static String corpoDeAgendamento(Long profissionalId, Long servicoId, Long clienteId, String inicio) {
+        return """
+                {"profissionalId":%d,"servicoId":%d,"clienteId":%d,"inicio":"%s"}
+                """.formatted(profissionalId, servicoId, clienteId, inicio);
+    }
+
+    protected ResultActions pedirAgendamento(
+            String token, Long profissionalId, Long servicoId, Long clienteId, String inicio) throws Exception {
+        return mvc.perform(post("/agendamentos").header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(corpoDeAgendamento(profissionalId, servicoId, clienteId, inicio)));
+    }
+
+    protected Long agendar(String token, Long profissionalId, Long servicoId, Long clienteId, String inicio)
+            throws Exception {
+        return idDe(pedirAgendamento(token, profissionalId, servicoId, clienteId, inicio)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString());
     }
 
     protected static String corpoDeAutocadastro(String codigoEmpresa, String nome, String telefone, String email) {
