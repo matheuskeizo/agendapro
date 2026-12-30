@@ -1,5 +1,6 @@
 package com.matheus.agendapro.auth.controller;
 
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -16,6 +17,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.matheus.agendapro.auth.SessaoAtual;
 import com.matheus.agendapro.auth.UsuarioLogado;
+import com.matheus.agendapro.auth.service.AuthService;
 import com.matheus.agendapro.shared.excecao.TratadorGlobalDeExcecoes;
 import com.matheus.agendapro.shared.excecao.UsuarioNaoEncontradoException;
 import com.matheus.agendapro.usuario.dto.MeResponse;
@@ -35,7 +37,7 @@ class PerfilControllerTest {
 
     @BeforeEach
     void configurar() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new PerfilController(usuarios, sessao))
+        mockMvc = MockMvcBuilders.standaloneSetup(new PerfilController(usuarios, mock(AuthService.class), sessao))
                 .setControllerAdvice(new TratadorGlobalDeExcecoes())
                 .build();
     }

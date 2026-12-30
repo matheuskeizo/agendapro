@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,10 +28,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.matheus.agendapro.ModelosDeTeste;
 import com.matheus.agendapro.agenda.dto.HorarioRequest;
 import com.matheus.agendapro.agenda.dto.HorarioResponse;
 import com.matheus.agendapro.agenda.model.HorarioDeTrabalho;
 import com.matheus.agendapro.agenda.repository.HorarioDeTrabalhoRepository;
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.auth.UsuarioLogado;
 import com.matheus.agendapro.profissional.service.AcessoAoProfissional;
 import com.matheus.agendapro.shared.dto.PaginaResponse;
@@ -55,7 +59,9 @@ class HorarioServiceTest {
 
     @BeforeEach
     void configurar() {
-        service = new HorarioService(horarios, acesso);
+        service = new HorarioService(horarios, acesso, mock(AuditoriaService.class));
+        lenient().when(acesso.exigirEscritaNaAgenda(any(), eq(PROFISSIONAL_ID)))
+                .thenReturn(ModelosDeTeste.profissional(PROFISSIONAL_ID, EMPRESA_ID, "Bia Lima", null));
     }
 
     // ---------- listar ----------

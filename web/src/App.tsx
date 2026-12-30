@@ -9,9 +9,11 @@ import { CriarEmpresa } from './paginas/CriarEmpresa'
 import { Entrar } from './paginas/Entrar'
 import { Equipe } from './paginas/Equipe'
 import { FichaDoProfissional } from './paginas/FichaDoProfissional'
+import { Historico } from './paginas/Historico'
 import { MarcarHorario } from './paginas/MarcarHorario'
 import { MeuExpediente } from './paginas/MeuExpediente'
 import { MeusHorarios } from './paginas/MeusHorarios'
+import { MinhaConta } from './paginas/MinhaConta'
 import { Painel } from './paginas/Painel'
 import { Servicos } from './paginas/Servicos'
 import { useSessao } from './sessao'
@@ -51,6 +53,8 @@ export function App() {
       <Route path="/equipe/:id" element={<So papeis={['ADMIN']}><FichaDoProfissional /></So>} />
       <Route path="/meu-expediente" element={<So papeis={['PROFISSIONAL']}><MeuExpediente /></So>} />
       <Route path="/painel" element={<So papeis={['ADMIN']}><Painel /></So>} />
+      <Route path="/historico" element={<So papeis={['ADMIN']}><Historico /></So>} />
+      <Route path="/minha-conta" element={<So papeis={[...EQUIPE, 'CLIENTE']}><MinhaConta /></So>} />
       <Route path="/meus-horarios" element={<So papeis={['CLIENTE']}><MeusHorarios /></So>} />
       <Route path="/marcar" element={<So papeis={['CLIENTE']}><MarcarHorario /></So>} />
       <Route path="*" element={<Navigate to="/entrar" replace />} />

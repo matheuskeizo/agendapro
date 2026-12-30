@@ -1,7 +1,10 @@
 package com.matheus.agendapro.agenda.service;
 
+import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -14,7 +17,9 @@ import com.matheus.agendapro.agenda.dto.HorarioRequest;
 import com.matheus.agendapro.agenda.dto.HorarioResponse;
 import com.matheus.agendapro.agenda.model.HorarioDeTrabalho;
 import com.matheus.agendapro.agenda.repository.HorarioDeTrabalhoRepository;
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.auth.UsuarioLogado;
+import com.matheus.agendapro.profissional.model.Profissional;
 import com.matheus.agendapro.profissional.service.AcessoAoProfissional;
 import com.matheus.agendapro.shared.Paginacao;
 import com.matheus.agendapro.shared.Restricoes;
@@ -30,10 +35,12 @@ public class HorarioService {
 
     private final HorarioDeTrabalhoRepository horarios;
     private final AcessoAoProfissional acesso;
+    private final AuditoriaService auditoria;
 
-    public HorarioService(HorarioDeTrabalhoRepository horarios, AcessoAoProfissional acesso) {
+    public HorarioService(HorarioDeTrabalhoRepository horarios, AcessoAoProfissional acesso, AuditoriaService auditoria) {
         this.horarios = horarios;
         this.acesso = acesso;
+        this.auditoria = auditoria;
     }
 
     /** Qualquer usuário logado vê os horários (o cliente precisa deles para agendar). */
@@ -48,7 +55,7 @@ public class HorarioService {
 
     @Transactional
     public HorarioResponse cadastrar(UsuarioLogado logado, Long profissionalId, HorarioRequest request) {
-        acesso.exigirEscritaNaAgenda(logado, profissionalId);
+        Profissional profissional = acesso.exigirEscritaNaAgenda(logado, profissionalId);
 
         // o banco guarda minutos cheios: segundos e frações seriam descartados de qualquer jeito
         LocalTime inicio = request.horaInicio().truncatedTo(ChronoUnit.MINUTES);
@@ -66,7 +73,9 @@ public class HorarioService {
 
         try {
             HorarioDeTrabalho novo = new HorarioDeTrabalho(empresaId, profissionalId, dia, inicio, fim);
-            return HorarioResponse.de(horarios.saveAndFlush(novo));
+            HorarioResponse salvo = HorarioResponse.de(horarios.saveAndFlush(novo));
+            auditoria.registrar("Adicionou expediente de " + descrever(profissional, novo));
+            return salvo;
         } catch (DataIntegrityViolationException e) {
             // duas requisições ao mesmo tempo passam pela checagem acima; a exclusão do banco desempata
             if (Restricoes.violou(e, RESTRICAO_SOBREPOSICAO)) {
@@ -78,10 +87,17 @@ public class HorarioService {
 
     @Transactional
     public void remover(UsuarioLogado logado, Long profissionalId, Long horarioId) {
-        acesso.exigirEscritaNaAgenda(logado, profissionalId);
+        Profissional profissional = acesso.exigirEscritaNaAgenda(logado, profissionalId);
         HorarioDeTrabalho horario = horarios
                 .findByIdAndProfissionalIdAndEmpresaId(horarioId, profissionalId, logado.empresaId())
                 .orElseThrow(RecursoNaoEncontradoException::horario);
         horarios.delete(horario);
+        auditoria.registrar("Removeu expediente de " + descrever(profissional, horario));
+    }
+
+    private static String descrever(Profissional profissional, HorarioDeTrabalho horario) {
+        return "%s: %s, %s às %s".formatted(profissional.getNome(),
+                DayOfWeek.of(horario.getDiaDaSemana()).getDisplayName(TextStyle.FULL, Locale.of("pt", "BR")),
+                horario.getHoraInicio(), horario.getHoraFim());
     }
 }

@@ -12,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.empresa.model.Empresa;
 import com.matheus.agendapro.empresa.repository.EmpresaRepository;
 import com.matheus.agendapro.shared.Paginacao;
@@ -38,13 +39,15 @@ public class UsuarioService {
     private final EmpresaRepository empresas;
     private final PasswordEncoder passwordEncoder;
     private final Clock relogio;
+    private final AuditoriaService auditoria;
 
     public UsuarioService(
-            UsuarioRepository usuarios, EmpresaRepository empresas, PasswordEncoder passwordEncoder, Clock relogio) {
+            UsuarioRepository usuarios, EmpresaRepository empresas, PasswordEncoder passwordEncoder, Clock relogio, AuditoriaService auditoria) {
         this.usuarios = usuarios;
         this.empresas = empresas;
         this.passwordEncoder = passwordEncoder;
         this.relogio = relogio;
+        this.auditoria = auditoria;
     }
 
     @Transactional
@@ -65,6 +68,8 @@ public class UsuarioService {
                     passwordEncoder.encode(request.senha()),
                     request.papel(),
                     relogio.instant()));
+            auditoria.registrar("Criou o login de %s (%s)".formatted(
+                    salvo.getNome(), salvo.getPapel() == Papel.RECEPCAO ? "recepção" : "profissional"));
             return UsuarioResponse.de(salvo);
         } catch (DataIntegrityViolationException e) {
             // corrida entre duas requisições com o mesmo e-mail: o banco desempata
@@ -89,7 +94,10 @@ public class UsuarioService {
         if (!PAPEIS_DA_EQUIPE.contains(usuario.getPapel())) {
             throw new ParametroInvalidoException("Esta rota muda só o acesso de quem é PROFISSIONAL ou RECEPCAO.");
         }
-        usuario.definirAtivo(ativo);
+        if (usuario.isAtivo() != ativo) {
+            usuario.definirAtivo(ativo);
+            auditoria.registrar((ativo ? "Devolveu" : "Tirou") + " o acesso de " + usuario.getNome());
+        }
         return UsuarioResponse.de(usuario);
     }
 

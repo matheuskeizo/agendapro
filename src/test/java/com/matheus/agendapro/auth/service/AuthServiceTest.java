@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -27,6 +28,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.auth.dto.LoginRequest;
 import com.matheus.agendapro.auth.dto.TokenResponse;
 import com.matheus.agendapro.empresa.repository.EmpresaRepository;
@@ -56,7 +58,8 @@ class AuthServiceTest {
     @BeforeEach
     void configurar() {
         encoder = spy(new BCryptPasswordEncoder(4));
-        service = new AuthService(empresas, usuarios, encoder, tokenService);
+        service = new AuthService(empresas, usuarios, encoder, tokenService, mock(LimiteDeTentativas.class),
+                mock(AuditoriaService.class));
         // o construtor gera um hash de mentira; o que interessa aos testes é o que acontece no login
         clearInvocations(encoder);
     }

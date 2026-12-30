@@ -24,6 +24,7 @@ import com.matheus.agendapro.agendamento.dto.RemarcacaoRequest;
 import com.matheus.agendapro.agendamento.model.Agendamento;
 import com.matheus.agendapro.agendamento.model.StatusDoAgendamento;
 import com.matheus.agendapro.agendamento.repository.AgendamentoRepository;
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.auth.UsuarioLogado;
 import com.matheus.agendapro.cliente.model.Cliente;
 import com.matheus.agendapro.cliente.repository.ClienteRepository;
@@ -61,6 +62,7 @@ public class AgendamentoService {
     private final NotificacaoService notificacoes;
     private final AgendamentoProperties propriedades;
     private final Clock relogio;
+    private final AuditoriaService auditoria;
 
     public AgendamentoService(
             AgendamentoRepository agendamentos,
@@ -72,7 +74,7 @@ public class AgendamentoService {
             EsperaService espera,
             NotificacaoService notificacoes,
             AgendamentoProperties propriedades,
-            Clock relogio) {
+            Clock relogio, AuditoriaService auditoria) {
         this.agendamentos = agendamentos;
         this.profissionais = profissionais;
         this.clientes = clientes;
@@ -83,6 +85,7 @@ public class AgendamentoService {
         this.notificacoes = notificacoes;
         this.propriedades = propriedades;
         this.relogio = relogio;
+        this.auditoria = auditoria;
     }
 
     @Transactional
@@ -107,7 +110,9 @@ public class AgendamentoService {
             marcado.marcarComoDaEspera();
         }
         notificacoes.confirmar(marcado);
-        return responder(logado, marcado);
+        AgendamentoResponse resposta = responder(logado, marcado);
+        auditoria.registrar("Marcou %s em %s".formatted(descrever(resposta), auditoria.hora(resposta.inicio())));
+        return resposta;
     }
 
     @Transactional(readOnly = true)
@@ -155,7 +160,9 @@ public class AgendamentoService {
         agendamento.mudarStatus(StatusDoAgendamento.CANCELADO);
         notificacoes.avisarCancelamento(agendamento);
         avisarVaga(agendamento, agendamento.getInicio(), agendamento.getFim());
-        return responder(logado, agendamento);
+        AgendamentoResponse resposta = responder(logado, agendamento);
+        auditoria.registrar("Cancelou %s em %s".formatted(descrever(resposta), auditoria.hora(resposta.inicio())));
+        return resposta;
     }
 
     /** Muda só o início: profissional, serviço, preço e duração são os de quando o horário foi marcado. */
@@ -175,7 +182,10 @@ public class AgendamentoService {
         gravar(agendamento);
         notificacoes.avisarRemarcacao(agendamento);
         avisarVaga(agendamento, inicioAntigo, fimAntigo);
-        return responder(logado, agendamento);
+        AgendamentoResponse resposta = responder(logado, agendamento);
+        auditoria.registrar("Remarcou %s, de %s para %s".formatted(
+                descrever(resposta), auditoria.hora(inicioAntigo), auditoria.hora(resposta.inicio())));
+        return resposta;
     }
 
     private void avisarVaga(Agendamento agendamento, Instant inicio, Instant fim) {
@@ -199,7 +209,11 @@ public class AgendamentoService {
             throw ConflitoException.agendamentoNaoIniciado();
         }
         agendamento.mudarStatus(status);
-        return responder(logado, agendamento);
+        AgendamentoResponse resposta = responder(logado, agendamento);
+        auditoria.registrar("%s %s em %s".formatted(
+                status == StatusDoAgendamento.CONCLUIDO ? "Concluiu" : "Registrou falta em",
+                descrever(resposta), auditoria.hora(resposta.inicio())));
+        return resposta;
     }
 
     // ---------- regras ----------
@@ -290,6 +304,11 @@ public class AgendamentoService {
 
     private AgendamentoResponse responder(UsuarioLogado logado, Agendamento agendamento) {
         return resposta(logado, agendamento, nomesDe(logado.empresaId(), List.of(agendamento)));
+    }
+
+    private static String descrever(AgendamentoResponse agendamento) {
+        return "%s de %s com %s".formatted(
+                agendamento.servicoNome(), agendamento.clienteNome(), agendamento.profissionalNome());
     }
 
     /** Uma consulta por tabela para a página inteira. */

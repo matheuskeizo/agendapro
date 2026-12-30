@@ -93,6 +93,13 @@ export interface Espera {
   dia: string
 }
 
+export interface Registro {
+  id: number
+  em: string
+  quem: string
+  descricao: string
+}
+
 export interface Numeros {
   concluidos: number
   faturado: number
@@ -123,7 +130,7 @@ export class ErroDaApi extends Error {
   }
 }
 
-// sessionStorage: sobrevive ao recarregar e some ao fechar a aba. O token vale só 1 hora.
+// sessionStorage: sobrevive ao recarregar e some ao fechar a aba. O token vale no máximo 1 hora.
 const CHAVE = 'agendapro.token'
 let aoExpirar = () => {}
 

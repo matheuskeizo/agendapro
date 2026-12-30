@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router'
+import { Link, NavLink } from 'react-router'
 import type { Papel } from '../api'
 import { useEu, useSessao } from '../sessao'
 
@@ -35,16 +35,17 @@ export function Casca({ children }: { children: ReactNode }) {
                   <NavLink to="/servicos">Serviços</NavLink>
                   <NavLink to="/equipe">Equipe</NavLink>
                   <NavLink to="/painel">Painel</NavLink>
+                  <NavLink to="/historico">Histórico</NavLink>
                 </>
               )}
             </>
           )}
         </nav>
         <div className="topo-pessoa">
-          <span>
+          <Link to="/minha-conta" title="Minha conta">
             {eu.nome}
             <small>{NOME_DO_PAPEL[eu.papel]}</small>
-          </span>
+          </Link>
           <button type="button" className="botao-texto" onClick={sair}>Sair</button>
         </div>
       </header>

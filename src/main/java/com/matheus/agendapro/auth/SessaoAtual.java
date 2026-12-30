@@ -18,6 +18,7 @@ public class SessaoAtual {
 
     public static final String CLAIM_EMPRESA = "empresa";
     public static final String CLAIM_PAPEL = "papel";
+    public static final String CLAIM_VERSAO = "versao";
 
     public UsuarioLogado usuario() {
         Authentication autenticacao = SecurityContextHolder.getContext().getAuthentication();

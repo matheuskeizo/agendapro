@@ -41,6 +41,9 @@ public class Usuario {
     @Column(name = "criado_em", nullable = false)
     private Instant criadoEm;
 
+    @Column(name = "versao_da_sessao", nullable = false)
+    private int versaoDaSessao;
+
     protected Usuario() {
     }
 
@@ -52,6 +55,7 @@ public class Usuario {
         this.papel = papel;
         this.ativo = true;
         this.criadoEm = criadoEm;
+        this.versaoDaSessao = 1;
     }
 
     /** Mantém o nome do login igual ao da ficha do cliente. */
@@ -59,8 +63,18 @@ public class Usuario {
         this.nome = nome;
     }
 
+    /** Desativar encerra as sessões abertas, e reativar não as traz de volta. */
     public void definirAtivo(boolean ativo) {
+        if (this.ativo && !ativo) {
+            versaoDaSessao++;
+        }
         this.ativo = ativo;
+    }
+
+    /** Encerra todas as sessões abertas, inclusive a de quem trocou: ela recebe um token novo. */
+    public void trocarSenha(String novoHash) {
+        this.senhaHash = novoHash;
+        versaoDaSessao++;
     }
 
     public Long getId() {
@@ -89,6 +103,10 @@ public class Usuario {
 
     public boolean isAtivo() {
         return ativo;
+    }
+
+    public int getVersaoDaSessao() {
+        return versaoDaSessao;
     }
 
     public Instant getCriadoEm() {

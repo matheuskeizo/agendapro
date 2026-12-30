@@ -9,7 +9,10 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -37,7 +40,7 @@ public class SegurancaConfig {
                         .permitAll()
                         // as regras por papel ficam aqui, no filtro, e não em anotações nos controllers
                         .requestMatchers("/usuarios", "/usuarios/**").hasRole(Papel.ADMIN.name())
-                        .requestMatchers("/painel").hasRole(Papel.ADMIN.name())
+                        .requestMatchers("/painel", "/auditoria").hasRole(Papel.ADMIN.name())
                         // a primeira regra que combina vale, então as específicas vêm antes das gerais
                         .requestMatchers(HttpMethod.GET, "/servicos", "/servicos/**").authenticated()
                         .requestMatchers("/servicos", "/servicos/**").hasRole(Papel.ADMIN.name())
@@ -94,12 +97,13 @@ public class SegurancaConfig {
     }
 
     @Bean
-    JwtDecoder jwtDecoder(JwtProperties propriedades) {
+    JwtDecoder jwtDecoder(JwtProperties propriedades, OAuth2TokenValidator<Jwt> sessaoAindaVale) {
         NimbusJwtDecoder decodificador = NimbusJwtDecoder
                 .withSecretKey(propriedades.chave())
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        decodificador.setJwtValidator(JwtValidators.createDefaultWithIssuer(propriedades.emissor()));
+        decodificador.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(propriedades.emissor()), sessaoAindaVale));
         return decodificador;
     }
 }

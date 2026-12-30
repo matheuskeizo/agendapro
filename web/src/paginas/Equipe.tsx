@@ -56,7 +56,7 @@ export function Equipe() {
                 </li>
               ))}
             </ul>
-            {equipe.dados.recepcao.length > 0 && <p className="aviso-calmo">Quem perde o acesso com o sistema aberto ainda pode usá-lo por até 1 hora.</p>}
+            {equipe.dados.recepcao.length > 0 && <p className="aviso-calmo">Quem perde o acesso é desconectado na hora, mesmo com o sistema aberto.</p>}
             <div><button type="button" className="botao" onClick={() => setAbrindo('recepcao')}>Novo login da recepção</button></div>
           </Secao>
         </>

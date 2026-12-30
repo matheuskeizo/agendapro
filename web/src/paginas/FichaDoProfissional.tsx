@@ -139,7 +139,7 @@ function Login({ profissional, login, livres, aoSalvar }: Parte & { login?: Usua
       {profissional.usuarioId !== null ? (
         <>
           <p>{login?.email}{login?.ativo === false && ' (sem acesso)'}</p>
-          <p className="aviso-calmo">Vê a própria agenda e cuida do próprio expediente. Quem perde o acesso com o sistema aberto ainda pode usá-lo por até 1 hora.</p>
+          <p className="aviso-calmo">Vê a própria agenda e cuida do próprio expediente. Quem perde o acesso é desconectado na hora, mesmo com o sistema aberto.</p>
           {login && <div><BotaoDeAcesso usuario={login} aoMudar={() => aoSalvar('Acesso atualizado.')} /></div>}
         </>
       ) : (

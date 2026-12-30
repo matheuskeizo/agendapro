@@ -13,6 +13,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
+import com.matheus.agendapro.auditoria.service.Mudancas;
 import com.matheus.agendapro.cliente.dto.CadastroDeClienteRequest;
 import com.matheus.agendapro.cliente.dto.ClienteRequest;
 import com.matheus.agendapro.cliente.dto.ClienteResponse;
@@ -47,18 +49,20 @@ public class ClienteService {
     private final EmpresaRepository empresas;
     private final PasswordEncoder passwordEncoder;
     private final Clock relogio;
+    private final AuditoriaService auditoria;
 
     public ClienteService(
             ClienteRepository clientes,
             UsuarioRepository usuarios,
             EmpresaRepository empresas,
             PasswordEncoder passwordEncoder,
-            Clock relogio) {
+            Clock relogio, AuditoriaService auditoria) {
         this.clientes = clientes;
         this.usuarios = usuarios;
         this.empresas = empresas;
         this.passwordEncoder = passwordEncoder;
         this.relogio = relogio;
+        this.auditoria = auditoria;
     }
 
     /** Os 10 primeiros clientes ativos com esse trecho no nome. */
@@ -86,7 +90,9 @@ public class ClienteService {
         if (request.ativo() != null) {
             novo.definirAtivo(request.ativo());
         }
-        return ClienteResponse.de(salvar(novo));
+        ClienteResponse salvo = ClienteResponse.de(salvar(novo));
+        auditoria.registrar("Cadastrou o cliente " + salvo.nome());
+        return salvo;
     }
 
     /**
@@ -160,12 +166,13 @@ public class ClienteService {
         if (email != null && clientes.existsByEmpresaIdAndEmailAndIdNot(empresaId, email, id)) {
             throw ConflitoException.emailDeClienteEmUso();
         }
+        ClienteResponse antes = ClienteResponse.de(cliente);
         cliente.atualizar(request.nome().strip(), telefone, email);
         if (request.ativo() != null) {
             cliente.definirAtivo(request.ativo());
         }
         acompanharLogin(cliente);
-        return ClienteResponse.de(salvar(cliente));
+        return salvarERegistrar(cliente, antes);
     }
 
     @Transactional(readOnly = true)
@@ -176,9 +183,10 @@ public class ClienteService {
     @Transactional
     public ClienteResponse atualizarMeuPerfil(Long empresaId, Long usuarioId, PerfilDoClienteRequest request) {
         Cliente cliente = buscarDoUsuario(empresaId, usuarioId);
+        ClienteResponse antes = ClienteResponse.de(cliente);
         cliente.atualizar(request.nome().strip(), Telefones.normalizar(request.telefone()), cliente.getEmail());
         acompanharLogin(cliente);
-        return ClienteResponse.de(salvar(cliente));
+        return salvarERegistrar(cliente, antes);
     }
 
     private Cliente buscarDoUsuario(Long empresaId, Long usuarioId) {
@@ -196,6 +204,19 @@ public class ClienteService {
                         "O cliente %d aponta para um login que não existe.".formatted(cliente.getId())));
         login.renomear(cliente.getNome());
         login.definirAtivo(cliente.isAtivo());
+    }
+
+    private ClienteResponse salvarERegistrar(Cliente cliente, ClienteResponse antes) {
+        ClienteResponse depois = ClienteResponse.de(salvar(cliente));
+        Mudancas mudancas = new Mudancas()
+                .campo("nome", antes.nome(), depois.nome())
+                .campo("telefone", antes.telefone(), depois.telefone())
+                .campo("e-mail", antes.email(), depois.email())
+                .ativo(antes.ativo(), depois.ativo());
+        if (!mudancas.vazia()) {
+            auditoria.registrar("Alterou o cliente %s: %s".formatted(depois.nome(), mudancas));
+        }
+        return depois;
     }
 
     private Cliente salvar(Cliente cliente) {

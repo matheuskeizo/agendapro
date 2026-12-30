@@ -95,6 +95,7 @@ input[type='checkbox'] { width: 1.15rem; height: 1.15rem; margin: 0; accent-colo
 .topo nav a:hover { color: #fff; }
 .topo nav a.active { background: #3a356b; color: #fff; }
 .topo-pessoa { display: flex; align-items: center; gap: 1rem; margin-left: auto; line-height: 1.2; }
+.topo-pessoa a { color: inherit; }
 .topo-pessoa small { display: block; color: #c2bfdd; }
 .topo .botao-texto { color: #fff; }
 .topo :focus-visible { outline-color: #fff; }

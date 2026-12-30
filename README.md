@@ -18,6 +18,8 @@ Agendamento online para salões, clínicas e estúdios.
 
 ![Expediente da semana na ficha do profissional](docs/img/expediente.png)
 
+![Histórico: quem alterou o quê, do mais novo para o mais antigo](docs/img/historico.png)
+
 > Projeto de portfólio, com dados fictícios.
 
 ## Destaques
@@ -27,7 +29,9 @@ Agendamento online para salões, clínicas e estúdios.
 - **O dono vê o resultado em dinheiro.** O painel mostra, mês a mês, o que entrou, o que se perdeu em faltas e o que a lista de espera recuperou.
 - **Nenhum aviso se perde.** O e-mail entra na fila na mesma transação do agendamento. Com o servidor de e-mail fora do ar, a marcação funciona e o aviso sai depois.
 - **O teste prova o que diz.** Retirando a restrição do banco, o teste da disputa falha nas 10 repetições.
-- **Isolamento entre empresas.** Todas dividem o mesmo banco. Uma suíte tenta ler e alterar dados de uma empresa com o token de outra: id alheio responde 404, como se não existisse, e as listas só trazem o que é da própria empresa.
+- **Isolamento entre empresas.** Todas dividem o mesmo banco. Um teste pega da própria aplicação todas as rotas com id e tenta cada uma com o token de outra empresa: a resposta é 404, como se não existisse, e nada muda no banco. Uma rota nova que fique fora da lista quebra o teste.
+- **Acesso cortado na hora.** Quem é desligado da equipe cai na requisição seguinte, mesmo com o sistema aberto. Trocar a senha desconecta os outros aparelhos.
+- **Dá para saber quem mexeu.** O histórico conta quem marcou, remarcou, mudou preço ou tirou acesso, e nem o banco aceita editar ou apagar uma linha.
 - **Do zero à primeira marcação pela tela.** Criar a empresa, cadastrar serviços e equipe, definir o expediente e marcar, sem chamar a API na mão.
 - **Quatro papéis.** Admin, profissional, recepção e cliente, com cada permissão conferida por teste.
 
@@ -39,7 +43,7 @@ Agendamento online para salões, clínicas e estúdios.
 - [x] Agendamento sem conflito e CI
 - [x] Interface em React: entrada, agenda do dia, marcar, remarcar e cancelar
 - [x] Telas de cadastro: empresa, serviços, equipe, expediente, folgas e clientes
-- [ ] Suíte completa de isolamento e log de auditoria
+- [x] Segurança: acesso cortado na hora, troca de senha, limite de tentativas, histórico de alterações e isolamento em todas as rotas
 - [x] E-mails, lembretes e lista de espera, para preencher o horário que vagou
 - [x] Painel do dono: faturado, faltas, cancelamentos e horários recuperados
 - [ ] Demonstração online
@@ -110,6 +114,7 @@ Fase 1:
 | `POST /empresas` | Qualquer pessoa | Cria a empresa e o primeiro admin dela |
 | `POST /auth/login` | Qualquer pessoa | Troca código da empresa, e-mail e senha por um token |
 | `GET /me` | Qualquer usuário logado | Mostra quem é você e a sua empresa |
+| `PUT /me/senha` | Qualquer usuário logado | Troca a própria senha (`senhaAtual` e `novaSenha`) e devolve um token novo |
 | `POST /usuarios` | Admin | Cadastra um profissional ou alguém da recepção na própria empresa |
 | `GET /usuarios` | Admin | Lista os usuários da própria empresa (`?papel=RECEPCAO` opcional, `?pagina=0&tamanho=20`, máximo 100) |
 | `POST /usuarios/{id}/desativar`, `/ativar` | Admin | Tira ou devolve o acesso de um profissional ou da recepção |
@@ -157,6 +162,7 @@ Agendamentos (fase 3B). Os quatro papéis usam as mesmas rotas, e cada um alcan�
 | `GET /espera` | Cliente | Lista as próprias esperas, de hoje em diante |
 | `DELETE /espera/{id}` | Cliente | Sai da lista |
 | `GET /painel?de=2026-12-01&ate=2026-12-31` | Admin | Números do período, no total e por profissional |
+| `GET /auditoria?busca=bia` | Admin | Histórico de quem fez o quê, do mais novo para o mais antigo (`busca` opcional, paginado) |
 
 Um passeio completo pela API:
 
@@ -229,10 +235,10 @@ curl -s -X POST localhost:8081/agendamentos -H "Authorization: Bearer $TOKEN" -H
 - **E-mail:** quando existe, é único entre os clientes da empresa, sem diferenciar maiúsculas de minúsculas. Quem não tem e-mail não entra na regra.
 - **Duas formas de existir:** a recepção cadastra o cliente sem login, ou o próprio cliente se cadastra em `POST /auth/cadastro`, que cria o login (papel `CLIENTE`) e a ficha na mesma transação, ou saem os dois ou nenhum.
 - **Autocadastro não assume ficha existente.** Ainda não há confirmação de e-mail, e ligar pela simples digitação de um e-mail deixaria qualquer pessoa tomar a ficha de outra. Então um e-mail que já está em uso, em login ou em ficha, recebe 409 `EMAIL_JA_CADASTRADO`. Consequência conhecida: quem a recepção já cadastrou com e-mail não consegue se autocadastrar com ele.
-- **Quem tem login:** o e-mail da ficha é o do login e não muda pela ficha (400). O nome acompanha nos dois lugares. Desativar a ficha desativa o login (e reativar reativa), e o cliente passa a receber 401 no login. O token que ele já tem vale até expirar.
+- **Quem tem login:** o e-mail da ficha é o do login e não muda pela ficha (400). O nome acompanha nos dois lugares. Desativar a ficha desativa o login (e reativar reativa), e o cliente é desconectado na hora.
 - **Só desativa, não apaga:** os agendamentos apontam para o cliente.
 - **Busca por nome** sem diferenciar maiúsculas, e `%` ou `_` na busca valem como caracteres comuns.
-- **Rota pública:** o autocadastro é a única rota de escrita em que a empresa vem do corpo (o código) e não do token. Código que não existe responde 404 `EMPRESA_NAO_ENCONTRADA`. Ainda não há limite de tentativas por IP (Fase 7).
+- **Rota pública:** o autocadastro é a única rota de escrita em que a empresa vem do corpo (o código) e não do token. Código que não existe responde 404 `EMPRESA_NAO_ENCONTRADA`. Cada endereço de rede cria no máximo 20 contas a cada 15 minutos.
 
 ### Regras dos agendamentos
 
@@ -282,11 +288,24 @@ Limite conhecido: se a aplicação cair entre enviar e gravar que enviou, aquele
 - O usuário se identifica com **código da empresa + e-mail + senha**. O mesmo e-mail pode existir em duas empresas, porque a mesma pessoa pode ter conta em dois salões.
 - Código e e-mail são guardados e comparados em minúsculas, sem espaços nas pontas.
 - A senha é guardada só como hash BCrypt, e o BCrypt só lê 72 bytes, então senhas maiores são recusadas no cadastro.
-- O token dura 1 hora e leva o id do usuário (`sub`), a empresa (`empresa`) e o papel (`papel`). Os controllers pegam a empresa sempre do token, nunca do corpo nem da URL.
+- O token dura 1 hora e leva o id do usuário (`sub`), a empresa (`empresa`), o papel (`papel`) e a versão da sessão (`versao`). Os controllers pegam a empresa sempre do token, nunca do corpo nem da URL.
 - Empresa inexistente, e-mail inexistente, senha errada e usuário inativo recebem a mesma resposta (401 `CREDENCIAIS_INVALIDAS`), e todos gastam o mesmo tempo de BCrypt. Quem tenta não descobre quais empresas e e-mails existem.
 - As regras por papel e rota ficam no filtro de segurança (`SegurancaConfig`), num lugar só. O que depende do dado (o profissional só mexe na própria agenda) fica no service, em `AcessoAoProfissional`.
 
-Limitações conhecidas: o token vale até expirar (não há refresh nem revogação, e desativar um cliente ou alguém da equipe não derruba o token que a pessoa já tem), e ainda não dá para trocar a senha.
+- **A sessão cai na hora.** A cada requisição, a API confere no banco se o usuário está ativo e se a versão do token é a atual. Tirar o acesso ou trocar a senha soma 1 à versão, e os tokens antigos param de valer. Reativar a pessoa não os traz de volta.
+- **Trocar a senha** pede a senha atual, para um computador esquecido aberto não bastar para tomar a conta.
+- **Limite de tentativas:** 10 erros na mesma conta (empresa + e-mail) pedem uma espera de até 15 minutos, com 429 `MUITAS_TENTATIVAS` e o cabeçalho `Retry-After`. Vale igual para conta que não existe, senão o limite revelaria quais existem. Há também um teto por endereço de rede: 100 logins, 20 cadastros de cliente e 20 de empresa. A contagem fica no PostgreSQL e sobe antes de conferir a senha, então chutes simultâneos não escapam.
+
+Limitações conhecidas: quem souber o código da empresa e o e-mail de alguém consegue travar o login dessa pessoa por até 15 minutos (quem já está logado continua). Não há "esqueci a senha". Atrás de um proxy, o endereço de rede só é o verdadeiro se o proxy mandar `X-Forwarded-For` a partir da rede interna.
+
+### O que entra no histórico
+
+- Cadastros e alterações de serviços, profissionais, clientes e logins da equipe; expediente e bloqueios; marcar, remarcar, cancelar, concluir e registrar falta; e troca de senha.
+- A linha é gravada na mesma transação da mudança: ou ficam as duas, ou nenhuma. O que foi recusado não entra, e salvar sem mudar nada também não.
+- Telefone, e-mail e motivo de folga não aparecem, só que mudaram. O histórico não se apaga, então não pode virar uma segunda cópia dos dados pessoais.
+- Um gatilho no banco recusa `UPDATE` e `DELETE` na tabela.
+
+Ficam de fora a criação da empresa, o autocadastro do cliente, a lista de espera e as tentativas de login.
 
 ### Erros
 
@@ -298,7 +317,7 @@ Todo erro vem como `application/problem+json`, com um `codigo` estável para o f
 | 400 | `CORPO_INVALIDO` | Corpo ausente, JSON quebrado ou valor de formato inválido |
 | 400 | `PARAMETRO_INVALIDO` | Parâmetro obrigatório ausente, horário que já passou ou fora do expediente, serviço que o profissional não executa, cadastro desativado, paginação fora do limite, id ou filtro com tipo errado, fuso horário inexistente, papel que a rota não cria nem desativa, usuário ou serviço que não existe na empresa, início depois do fim, telefone fora do padrão, e-mail de cliente com login alterado pela ficha |
 | 401 | `CREDENCIAIS_INVALIDAS` | Login recusado |
-| 401 | `NAO_AUTENTICADO` | Token ausente, inválido ou expirado |
+| 401 | `NAO_AUTENTICADO` | Token ausente, inválido ou expirado, ou sessão encerrada |
 | 403 | `ACESSO_NEGADO` | Token válido, mas o papel não pode usar a rota |
 | 404 | `USUARIO_NAO_ENCONTRADO` | O usuário do token não existe mais, ou não há usuário com esse id na sua empresa |
 | 404 | `SERVICO_NAO_ENCONTRADO`, `PROFISSIONAL_NAO_ENCONTRADO`, `HORARIO_NAO_ENCONTRADO`, `BLOQUEIO_NAO_ENCONTRADO`, `CLIENTE_NAO_ENCONTRADO`, `AGENDAMENTO_NAO_ENCONTRADO`, `ESPERA_NAO_ENCONTRADA` | Não existe com esse id na sua empresa (inclui os que são de outra empresa) |
@@ -315,6 +334,7 @@ Todo erro vem como `application/problem+json`, com um `codigo` estável para o f
 | 409 | `AGENDAMENTO_ENCERRADO` | O agendamento já foi cancelado, concluído ou marcado como falta |
 | 409 | `AGENDAMENTO_NAO_INICIADO` | Tentativa de concluir ou marcar falta antes do início |
 | 409 | `JA_NA_ESPERA` | O cliente já está na lista de espera daquele dia |
+| 429 | `MUITAS_TENTATIVAS` | Muitos erros de senha na conta ou pedidos demais do mesmo endereço; `Retry-After` diz quantos segundos esperar |
 | 500 | `ERRO_INTERNO` | Falha inesperada (o detalhe vai só para o log) |
 
 ## Papéis e permissões
@@ -337,19 +357,14 @@ A primeira tabela já está valendo e é conferida por testes (`SegurancaConfigT
 | Concluir ou marcar falta | Sim | Na própria agenda | Sim | Não |
 | Entrar na lista de espera | Não | Não | Não | Só para si |
 | Ver o painel | Sim | Não | Não | Não |
+| Ver o histórico | Sim | Não | Não | Não |
 | Criar a própria conta | Rota pública (`POST /auth/cadastro`) | | | |
 
 O profissional não vê fichas de clientes (telefone e e-mail são dado pessoal). Ele vê só o nome, na própria agenda e na busca para marcar um horário.
 
-Ainda não existe, mantido como proposta:
-
-| Ação | Admin da empresa | Profissional | Recepção | Cliente |
-| --- | --- | --- | --- | --- |
-| Ver o log de auditoria | Sim | Não | Não | Não |
-
 ## Modelo de dados
 
-`empresa` e `usuario` existem desde a V2; `servico`, `profissional`, `profissional_servico`, `horario_de_trabalho` e `bloqueio` vieram na V3, `cliente` na V4 `agendamento` na V5, e `notificacao` e `espera` na V6. Auditoria ainda é rascunho. Toda tabela, menos `empresa`, carrega também `empresa_id` (omitido no desenho para não poluir).
+`empresa` e `usuario` existem desde a V2; `servico`, `profissional`, `profissional_servico`, `horario_de_trabalho` e `bloqueio` vieram na V3, `cliente` na V4 `agendamento` na V5, `notificacao` e `espera` na V6, `auditoria` na V7 e `tentativa` na V8. Toda tabela, menos `empresa` e `tentativa`, carrega também `empresa_id` (omitido no desenho para não poluir).
 
 ```mermaid
 erDiagram
@@ -460,7 +475,7 @@ erDiagram
 
 | Tema | Decisão | Por quê |
 | --- | --- | --- |
-| Multiempresa | Um banco e um schema para todas, separadas por `empresa_id` | Simples de operar e de testar. O risco é esquecer um filtro, e por isso existe a suíte de isolamento (fase 4) |
+| Multiempresa | Um banco e um schema para todas, separadas por `empresa_id` | Simples de operar e de testar. O risco é esquecer um filtro, e por isso existe a suíte de isolamento |
 | Quem é a empresa da requisição | Vem do token JWT, nunca do corpo nem da URL | O que o cliente envia, ele pode forjar |
 | Filtro por empresa | Explícito: todo método de repositório recebe o `empresaId` | Fácil de ler e de testar. A alternativa automática do Hibernate esconde o filtro; fica para avaliar na fase 4, conferindo antes se ela cobre SQL nativo |
 | Login | Código da empresa + e-mail + senha | O e-mail só é único dentro da empresa |
@@ -485,6 +500,9 @@ erDiagram
 | E-mail | Fila no próprio PostgreSQL, gravada com o agendamento | Enviar dentro da requisição prenderia a marcação ao servidor de e-mail. Uma fila separada seria mais um serviço para operar |
 | Lista de espera | Avisa todos e não reserva a vaga | Reservar por alguns minutos deixaria o horário parado se a pessoa não visse o e-mail |
 | Painel | Uma consulta SQL com `count(*) FILTER`, por `JdbcClient` | O banco soma; a aplicação não carrega os agendamentos do mês para a memória |
+| Sessão | Token JWT com uma versão conferida no banco a cada requisição | Custa uma busca pela chave primária. Em troca, quem perde o acesso cai na hora, e não quando o token vence |
+| Limite de tentativas | Contagem no PostgreSQL, numa instrução só | Em memória, cada instância teria a sua contagem, e reiniciar zeraria tudo |
+| Histórico | Frase pronta, gravada pelo service na mesma transação | O dono lê sem traduzir. Um gatilho genérico por tabela guardaria colunas, não o que a pessoa fez |
 | Fora do escopo | Redis, WebSocket e microsserviços | Nenhum problema do projeto pede isso |
 
 ### Decisões da interface
@@ -492,7 +510,7 @@ erDiagram
 | Tema | Decisão | Por quê |
 | --- | --- | --- |
 | Esconder por papel | A tela leva cada papel ao seu lugar, mas quem protege é a API | Qualquer pessoa pode chamar a API sem passar pela tela |
-| Onde fica o token | `sessionStorage` | Sobrevive ao recarregar e some ao fechar a aba. Um script malicioso na página conseguiria ler, e por isso o token vale só 1 hora |
+| Onde fica o token | `sessionStorage` | Sobrevive ao recarregar e some ao fechar a aba. Um script malicioso na página conseguiria ler, e por isso o token vale no máximo 1 hora |
 | Fuso | Dia e hora sempre os da empresa, nunca os do computador | Quem viaja não pode ver a agenda deslocada |
 | CORS | Não é liberado: no desenvolvimento, o Vite repassa `/api` para a API | Menos uma porta aberta |
 | Profissional desativado | Continua na agenda nos dias em que tem alguém marcado | Se a coluna sumisse, a equipe esqueceria um cliente que vem |
@@ -507,7 +525,7 @@ erDiagram
 ├── .env.example           modelo das variáveis (o .env não vai pro Git)
 ├── web/                   interface em React (telas em src/paginas, dados de demonstração em scripts/)
 └── src/
-    ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, servico, profissional, agenda, cliente, agendamento, notificacao, painel, config, shared
+    ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, servico, profissional, agenda, cliente, agendamento, notificacao, painel, auditoria, config, shared
     ├── main/resources/    application.yml e migrações Flyway (db/migration)
     └── test/              testes (integração em integracao/)
 ```

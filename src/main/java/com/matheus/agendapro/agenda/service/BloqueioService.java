@@ -16,7 +16,9 @@ import com.matheus.agendapro.agenda.model.Bloqueio;
 import com.matheus.agendapro.agenda.repository.BloqueioRepository;
 import com.matheus.agendapro.agendamento.model.StatusDoAgendamento;
 import com.matheus.agendapro.agendamento.repository.AgendamentoRepository;
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.auth.UsuarioLogado;
+import com.matheus.agendapro.profissional.model.Profissional;
 import com.matheus.agendapro.profissional.repository.ProfissionalRepository;
 import com.matheus.agendapro.profissional.service.AcessoAoProfissional;
 import com.matheus.agendapro.shared.Paginacao;
@@ -37,18 +39,20 @@ public class BloqueioService {
     private final ProfissionalRepository profissionais;
     private final AcessoAoProfissional acesso;
     private final Clock relogio;
+    private final AuditoriaService auditoria;
 
     public BloqueioService(
             BloqueioRepository bloqueios,
             AgendamentoRepository agendamentos,
             ProfissionalRepository profissionais,
             AcessoAoProfissional acesso,
-            Clock relogio) {
+            Clock relogio, AuditoriaService auditoria) {
         this.bloqueios = bloqueios;
         this.agendamentos = agendamentos;
         this.profissionais = profissionais;
         this.acesso = acesso;
         this.relogio = relogio;
+        this.auditoria = auditoria;
     }
 
     /** de e ate são opcionais, mas andam juntos: com eles, só vêm os bloqueios que cruzam o período. */
@@ -69,7 +73,7 @@ public class BloqueioService {
 
     @Transactional
     public BloqueioResponse cadastrar(UsuarioLogado logado, Long profissionalId, BloqueioRequest request) {
-        acesso.exigirEscritaNaAgenda(logado, profissionalId);
+        Profissional profissional = acesso.exigirEscritaNaAgenda(logado, profissionalId);
 
         Instant inicio = request.inicio().toInstant();
         Instant fim = request.fim().toInstant();
@@ -86,16 +90,24 @@ public class BloqueioService {
 
         Bloqueio novo = new Bloqueio(
                 logado.empresaId(), profissionalId, inicio, fim, limparMotivo(request.motivo()), relogio.instant());
-        return BloqueioResponse.de(bloqueios.save(novo));
+        BloqueioResponse salvo = BloqueioResponse.de(bloqueios.save(novo));
+        auditoria.registrar("Bloqueou a agenda de " + descrever(profissional, novo));
+        return salvo;
     }
 
     @Transactional
     public void remover(UsuarioLogado logado, Long profissionalId, Long bloqueioId) {
-        acesso.exigirEscritaNaAgenda(logado, profissionalId);
+        Profissional profissional = acesso.exigirEscritaNaAgenda(logado, profissionalId);
         Bloqueio bloqueio = bloqueios
                 .findByIdAndProfissionalIdAndEmpresaId(bloqueioId, profissionalId, logado.empresaId())
                 .orElseThrow(RecursoNaoEncontradoException::bloqueio);
         bloqueios.delete(bloqueio);
+        auditoria.registrar("Removeu o bloqueio de " + descrever(profissional, bloqueio));
+    }
+
+    private String descrever(Profissional profissional, Bloqueio bloqueio) {
+        return "%s de %s a %s".formatted(
+                profissional.getNome(), auditoria.hora(bloqueio.getInicio()), auditoria.hora(bloqueio.getFim()));
     }
 
     private static String limparMotivo(String motivo) {

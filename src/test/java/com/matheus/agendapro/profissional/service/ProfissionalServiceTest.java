@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,6 +33,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.profissional.dto.ProfissionalRequest;
 import com.matheus.agendapro.profissional.dto.ProfissionalResponse;
 import com.matheus.agendapro.profissional.dto.ServicosDoProfissionalRequest;
@@ -75,7 +77,8 @@ class ProfissionalServiceTest {
 
     @BeforeEach
     void configurar() {
-        service = new ProfissionalService(profissionais, vinculos, servicos, usuarios, Clock.fixed(AGORA, ZoneOffset.UTC));
+        service = new ProfissionalService(profissionais, vinculos, servicos, usuarios, Clock.fixed(AGORA, ZoneOffset.UTC),
+                mock(AuditoriaService.class));
     }
 
     // ---------- cadastrar ----------

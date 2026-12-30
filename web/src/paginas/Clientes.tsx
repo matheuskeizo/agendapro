@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, type Cliente, type Pagina } from '../api'
 import { FormCliente } from '../componentes/FormCliente'
 import { Janela } from '../componentes/Janela'
+import { Paginas } from '../componentes/Paginas'
 import { telefone } from '../datas'
 import { useBusca } from '../useBusca'
 
@@ -39,13 +40,7 @@ export function Clientes() {
           </li>
         ))}
       </ul>
-      {totalPaginas > 1 && (
-        <div className="acoes paginas">
-          <button type="button" className="botao-claro" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anterior</button>
-          <span>Página {pagina + 1} de {totalPaginas}</span>
-          <button type="button" className="botao-claro" disabled={pagina + 1 >= totalPaginas} onClick={() => setPagina(pagina + 1)}>Próxima</button>
-        </div>
-      )}
+      <Paginas pagina={pagina} total={totalPaginas} aoMudar={setPagina} />
 
       {aberto && (
         <Janela titulo={aberto === 'novo' ? 'Novo cliente' : aberto.nome} aoFechar={() => setAberto(null)}>

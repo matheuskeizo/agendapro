@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -29,12 +31,14 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.matheus.agendapro.ModelosDeTeste;
 import com.matheus.agendapro.agenda.dto.BloqueioRequest;
 import com.matheus.agendapro.agenda.dto.BloqueioResponse;
 import com.matheus.agendapro.agenda.model.Bloqueio;
 import com.matheus.agendapro.agenda.repository.BloqueioRepository;
 import com.matheus.agendapro.agendamento.model.StatusDoAgendamento;
 import com.matheus.agendapro.agendamento.repository.AgendamentoRepository;
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.auth.UsuarioLogado;
 import com.matheus.agendapro.profissional.repository.ProfissionalRepository;
 import com.matheus.agendapro.profissional.service.AcessoAoProfissional;
@@ -68,7 +72,10 @@ class BloqueioServiceTest {
 
     @BeforeEach
     void configurar() {
-        service = new BloqueioService(bloqueios, agendamentos, profissionais, acesso, Clock.fixed(AGORA, ZoneOffset.UTC));
+        service = new BloqueioService(bloqueios, agendamentos, profissionais, acesso, Clock.fixed(AGORA, ZoneOffset.UTC),
+                mock(AuditoriaService.class));
+        lenient().when(acesso.exigirEscritaNaAgenda(any(), eq(PROFISSIONAL_ID)))
+                .thenReturn(ModelosDeTeste.profissional(PROFISSIONAL_ID, EMPRESA_ID, "Bia Lima", null));
     }
 
     // ---------- listar ----------

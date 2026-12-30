@@ -29,6 +29,9 @@ spring:
 
 server:
   port: ${APP_PORT:8081}
+  # atrás de um proxy, o endereço de quem chama vem no X-Forwarded-For. O Tomcat só acredita nele quando a
+  # conexão chega da rede interna
+  forward-headers-strategy: native
 
 agendapro:
   seguranca:

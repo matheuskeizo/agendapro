@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -33,6 +34,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.cliente.dto.CadastroDeClienteRequest;
 import com.matheus.agendapro.cliente.dto.ClienteRequest;
 import com.matheus.agendapro.cliente.dto.ClienteResponse;
@@ -70,7 +72,8 @@ class ClienteServiceTest {
 
     @BeforeEach
     void configurar() {
-        service = new ClienteService(clientes, usuarios, empresas, encoder, Clock.fixed(AGORA, ZoneOffset.UTC));
+        service = new ClienteService(clientes, usuarios, empresas, encoder, Clock.fixed(AGORA, ZoneOffset.UTC),
+                mock(AuditoriaService.class));
     }
 
     // ---------- cadastro pela recepção ----------

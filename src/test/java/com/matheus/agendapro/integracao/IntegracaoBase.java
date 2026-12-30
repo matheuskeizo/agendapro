@@ -81,7 +81,7 @@ abstract class IntegracaoBase {
     void prepararAmbiente() {
         mvc = MockMvcBuilders.webAppContextSetup(contexto).apply(springSecurity()).build();
         jdbc = new JdbcTemplate(dataSource);
-        jdbc.execute("TRUNCATE TABLE notificacao, espera, cliente, bloqueio, horario_de_trabalho, profissional_servico, profissional, "
+        jdbc.execute("TRUNCATE TABLE tentativa, auditoria, notificacao, espera, cliente, bloqueio, horario_de_trabalho, profissional_servico, profissional, "
                 + "servico, usuario, empresa RESTART IDENTITY CASCADE");
     }
 

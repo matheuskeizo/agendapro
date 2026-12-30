@@ -39,6 +39,7 @@ public class TokenService {
                 .expiresAt(expiraEm)
                 .claim(SessaoAtual.CLAIM_EMPRESA, usuario.getEmpresaId())
                 .claim(SessaoAtual.CLAIM_PAPEL, usuario.getPapel().name())
+                .claim(SessaoAtual.CLAIM_VERSAO, usuario.getVersaoDaSessao())
                 .build();
         JwsHeader cabecalho = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = codificador.encode(JwtEncoderParameters.from(cabecalho, claims)).getTokenValue();

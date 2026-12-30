@@ -38,6 +38,13 @@ public class TratadorGlobalDeExcecoes extends ResponseEntityExceptionHandler {
         return problema(HttpStatus.UNAUTHORIZED, "CREDENCIAIS_INVALIDAS", "Credenciais inválidas", e.getMessage());
     }
 
+    @ExceptionHandler(MuitasTentativasException.class)
+    public ResponseEntity<ProblemDetail> tratar(MuitasTentativasException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getEspera().toSeconds() + 1))
+                .body(problema(HttpStatus.TOO_MANY_REQUESTS, "MUITAS_TENTATIVAS", "Muitas tentativas", e.getMessage()));
+    }
+
     @ExceptionHandler(EmailJaCadastradoException.class)
     public ProblemDetail tratar(EmailJaCadastradoException e) {
         return problema(HttpStatus.CONFLICT, "EMAIL_JA_CADASTRADO", "E-mail já cadastrado", e.getMessage());

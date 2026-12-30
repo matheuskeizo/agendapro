@@ -11,6 +11,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
+import com.matheus.agendapro.auditoria.service.Mudancas;
 import com.matheus.agendapro.servico.dto.ServicoRequest;
 import com.matheus.agendapro.servico.dto.ServicoResponse;
 import com.matheus.agendapro.servico.model.Servico;
@@ -28,10 +30,12 @@ public class ServicoService {
 
     private final ServicoRepository servicos;
     private final Clock relogio;
+    private final AuditoriaService auditoria;
 
-    public ServicoService(ServicoRepository servicos, Clock relogio) {
+    public ServicoService(ServicoRepository servicos, Clock relogio, AuditoriaService auditoria) {
         this.servicos = servicos;
         this.relogio = relogio;
+        this.auditoria = auditoria;
     }
 
     @Transactional
@@ -45,7 +49,10 @@ public class ServicoService {
         if (request.ativo() != null) {
             novo.definirAtivo(request.ativo());
         }
-        return salvar(novo);
+        ServicoResponse salvo = salvar(novo);
+        auditoria.registrar("Cadastrou o serviço %s (%d min, %s)".formatted(
+                nome, salvo.duracaoMinutos(), AuditoriaService.reais(salvo.preco())));
+        return salvo;
     }
 
     @Transactional(readOnly = true)
@@ -71,11 +78,23 @@ public class ServicoService {
         if (servicos.existsByEmpresaIdAndNomeIgnoreCaseAndIdNot(empresaId, nome, id)) {
             throw ConflitoException.nomeDeServicoEmUso();
         }
+        ServicoResponse antes = ServicoResponse.de(servico);
         servico.atualizar(nome, request.duracaoMinutos(), arredondar(request.preco()));
         if (request.ativo() != null) {
             servico.definirAtivo(request.ativo());
         }
-        return salvar(servico);
+        ServicoResponse depois = salvar(servico);
+        Mudancas mudancas = new Mudancas()
+                .se(!antes.nome().equals(depois.nome()), "nome (era %s)".formatted(antes.nome()))
+                .se(antes.duracaoMinutos() != depois.duracaoMinutos(),
+                        "duração de %d para %d min".formatted(antes.duracaoMinutos(), depois.duracaoMinutos()))
+                .se(antes.preco().compareTo(depois.preco()) != 0, "preço de %s para %s".formatted(
+                        AuditoriaService.reais(antes.preco()), AuditoriaService.reais(depois.preco())))
+                .ativo(antes.ativo(), depois.ativo());
+        if (!mudancas.vazia()) {
+            auditoria.registrar("Alterou o serviço %s: %s".formatted(nome, mudancas));
+        }
+        return depois;
     }
 
     private ServicoResponse salvar(Servico servico) {

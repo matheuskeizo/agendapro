@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -28,6 +29,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.servico.dto.ServicoRequest;
 import com.matheus.agendapro.servico.dto.ServicoResponse;
 import com.matheus.agendapro.servico.model.Servico;
@@ -50,7 +52,7 @@ class ServicoServiceTest {
 
     @BeforeEach
     void configurar() {
-        service = new ServicoService(servicos, Clock.fixed(AGORA, ZoneOffset.UTC));
+        service = new ServicoService(servicos, Clock.fixed(AGORA, ZoneOffset.UTC), mock(AuditoriaService.class));
     }
 
     @Test

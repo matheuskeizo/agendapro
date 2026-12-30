@@ -17,6 +17,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
+import com.matheus.agendapro.auditoria.service.Mudancas;
 import com.matheus.agendapro.profissional.dto.ProfissionalRequest;
 import com.matheus.agendapro.profissional.dto.ProfissionalResponse;
 import com.matheus.agendapro.profissional.dto.ServicosDoProfissionalRequest;
@@ -24,6 +26,7 @@ import com.matheus.agendapro.profissional.model.Profissional;
 import com.matheus.agendapro.profissional.model.ProfissionalServico;
 import com.matheus.agendapro.profissional.repository.ProfissionalRepository;
 import com.matheus.agendapro.profissional.repository.ProfissionalServicoRepository;
+import com.matheus.agendapro.servico.model.Servico;
 import com.matheus.agendapro.servico.repository.ServicoRepository;
 import com.matheus.agendapro.shared.Paginacao;
 import com.matheus.agendapro.shared.Restricoes;
@@ -45,18 +48,20 @@ public class ProfissionalService {
     private final ServicoRepository servicos;
     private final UsuarioRepository usuarios;
     private final Clock relogio;
+    private final AuditoriaService auditoria;
 
     public ProfissionalService(
             ProfissionalRepository profissionais,
             ProfissionalServicoRepository vinculos,
             ServicoRepository servicos,
             UsuarioRepository usuarios,
-            Clock relogio) {
+            Clock relogio, AuditoriaService auditoria) {
         this.profissionais = profissionais;
         this.vinculos = vinculos;
         this.servicos = servicos;
         this.usuarios = usuarios;
         this.relogio = relogio;
+        this.auditoria = auditoria;
     }
 
     @Transactional
@@ -66,7 +71,9 @@ public class ProfissionalService {
         if (request.ativo() != null) {
             novo.definirAtivo(request.ativo());
         }
-        return ProfissionalResponse.de(salvar(novo), List.of());
+        ProfissionalResponse salvo = ProfissionalResponse.de(salvar(novo), List.of());
+        auditoria.registrar("Cadastrou o profissional " + salvo.nome());
+        return salvo;
     }
 
     @Transactional(readOnly = true)
@@ -99,18 +106,31 @@ public class ProfissionalService {
     public ProfissionalResponse atualizar(Long empresaId, Long id, ProfissionalRequest request) {
         Profissional profissional = buscarOuFalhar(empresaId, id);
         Long usuarioId = validarUsuario(empresaId, request.usuarioId(), id);
+        String nomeAntes = profissional.getNome();
+        Long loginAntes = profissional.getUsuarioId();
+        boolean ativoAntes = profissional.isAtivo();
         profissional.atualizar(request.nome().strip(), usuarioId);
         if (request.ativo() != null) {
             profissional.definirAtivo(request.ativo());
         }
-        return responder(salvar(profissional));
+        ProfissionalResponse salvo = responder(salvar(profissional));
+        Mudancas mudancas = new Mudancas()
+                .se(!nomeAntes.equals(salvo.nome()), "nome (era %s)".formatted(nomeAntes))
+                .campo("login", loginAntes, usuarioId)
+                .ativo(ativoAntes, salvo.ativo());
+        if (!mudancas.vazia()) {
+            auditoria.registrar("Alterou o profissional %s: %s".formatted(salvo.nome(), mudancas));
+        }
+        return salvo;
     }
 
     @Transactional
     public ProfissionalResponse definirServicos(Long empresaId, Long id, ServicosDoProfissionalRequest request) {
         Profissional profissional = buscarOuFalhar(empresaId, id);
         Set<Long> desejados = new LinkedHashSet<>(request.servicoIds());
-        if (!desejados.isEmpty() && servicos.findByEmpresaIdAndIdIn(empresaId, desejados).size() != desejados.size()) {
+        List<Servico> escolhidos = desejados.isEmpty()
+                ? List.of() : servicos.findByEmpresaIdAndIdIn(empresaId, desejados);
+        if (escolhidos.size() != desejados.size()) {
             throw new ParametroInvalidoException("Um ou mais serviços informados não existem nesta empresa.");
         }
 
@@ -126,6 +146,10 @@ public class ProfissionalService {
                 .toList();
         vinculos.deleteAll(remover);
         vinculos.saveAll(adicionar);
+        if (!remover.isEmpty() || !adicionar.isEmpty()) {
+            auditoria.registrar("Definiu os serviços de %s: %s".formatted(profissional.getNome(), escolhidos.isEmpty()
+                    ? "nenhum" : escolhidos.stream().map(Servico::getNome).sorted().collect(Collectors.joining(", "))));
+        }
         return ProfissionalResponse.de(profissional, ordenados(desejados));
     }
 

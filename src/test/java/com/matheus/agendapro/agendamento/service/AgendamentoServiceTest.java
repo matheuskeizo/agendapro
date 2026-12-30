@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,6 +43,7 @@ import com.matheus.agendapro.agendamento.dto.RemarcacaoRequest;
 import com.matheus.agendapro.agendamento.model.Agendamento;
 import com.matheus.agendapro.agendamento.model.StatusDoAgendamento;
 import com.matheus.agendapro.agendamento.repository.AgendamentoRepository;
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.auth.UsuarioLogado;
 import com.matheus.agendapro.cliente.model.Cliente;
 import com.matheus.agendapro.cliente.repository.ClienteRepository;
@@ -320,7 +322,8 @@ class AgendamentoServiceTest {
         Instant agora = INICIO.minus(Duration.ofMinutes(horas * 60L + minutos));
         return new AgendamentoService(agendamentos, profissionais, clientes, servicos, acesso, disponibilidade,
                 espera, notificacoes,
-                new AgendamentoProperties(Duration.ofHours(2)), Clock.fixed(agora, ZoneOffset.UTC));
+                new AgendamentoProperties(Duration.ofHours(2)), Clock.fixed(agora, ZoneOffset.UTC),
+                mock(AuditoriaService.class));
     }
 
     private Agendamento existente() {

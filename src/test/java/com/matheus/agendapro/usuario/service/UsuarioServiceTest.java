@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -33,6 +34,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.empresa.repository.EmpresaRepository;
 import com.matheus.agendapro.shared.dto.PaginaResponse;
 import com.matheus.agendapro.shared.excecao.EmailJaCadastradoException;
@@ -63,7 +65,8 @@ class UsuarioServiceTest {
 
     @BeforeEach
     void configurar() {
-        service = new UsuarioService(usuarios, empresas, encoder, Clock.fixed(AGORA, ZoneOffset.UTC));
+        service = new UsuarioService(usuarios, empresas, encoder, Clock.fixed(AGORA, ZoneOffset.UTC),
+                mock(AuditoriaService.class));
     }
 
     @ParameterizedTest

@@ -28,8 +28,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
@@ -205,6 +208,7 @@ class SegurancaConfigTest {
         new Regra("DELETE", "/espera/1", SO_CLIENTE),
 
         new Regra("GET", "/painel", SO_ADMIN),
+        new Regra("GET", "/auditoria", SO_ADMIN),
 
         new Regra("GET", "/agendamentos", QUALQUER_PAPEL),
         new Regra("POST", "/agendamentos", QUALQUER_PAPEL),
@@ -372,6 +376,12 @@ class SegurancaConfigTest {
             return PROPRIEDADES;
         }
 
+        /** Aqui não há banco: a sessão sempre vale, e quem testa a que caiu é o SegurancaIT. */
+        @Bean
+        OAuth2TokenValidator<Jwt> sessaoAindaVale() {
+            return token -> OAuth2TokenValidatorResult.success();
+        }
+
         @Bean
         ControladorFalso controladorFalso() {
             return new ControladorFalso();
@@ -397,7 +407,7 @@ class SegurancaConfigTest {
         }
 
         @GetMapping({"/actuator/health", "/actuator/info", "/actuator/env", "/empresas", "/auth/login",
-                "/auth/cadastro", "/qualquer-coisa", "/painel", "/usuarios", "/usuarios/1"})
+                "/auth/cadastro", "/qualquer-coisa", "/painel", "/auditoria", "/usuarios", "/usuarios/1"})
         String ok() {
             return "ok";
         }
