@@ -24,6 +24,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -44,8 +46,12 @@ abstract class IntegracaoBase {
     private static final PostgreSQLContainer POSTGRES =
             new PostgreSQLContainer(DockerImageName.parse("postgres:17-alpine"));
 
+    /** Caixa de entrada falsa: recebe por SMTP e mostra por HTTP o que chegou. */
+    private static final GenericContainer MAILPIT =
+            new GenericContainer(DockerImageName.parse("axllent/mailpit:v1.34.0")).withExposedPorts(1025, 8025);
+
     static {
-        POSTGRES.start();
+        Startables.deepStart(POSTGRES, MAILPIT).join();
     }
 
     @DynamicPropertySource
@@ -55,6 +61,11 @@ abstract class IntegracaoBase {
         registro.add("spring.datasource.password", POSTGRES::getPassword);
 
         registro.add("agendapro.seguranca.jwt.segredo", () -> SEGREDO_JWT);
+
+        registro.add("spring.mail.host", MAILPIT::getHost);
+        registro.add("spring.mail.port", () -> MAILPIT.getMappedPort(1025));
+        // as tarefas agendadas ficam desligadas: cada teste chama a tarefa na hora que quer
+        registro.add("agendapro.notificacoes.tarefas-ativas", () -> false);
     }
 
     @Autowired
@@ -70,13 +81,17 @@ abstract class IntegracaoBase {
     void prepararAmbiente() {
         mvc = MockMvcBuilders.webAppContextSetup(contexto).apply(springSecurity()).build();
         jdbc = new JdbcTemplate(dataSource);
-        jdbc.execute("TRUNCATE TABLE cliente, bloqueio, horario_de_trabalho, profissional_servico, profissional, "
+        jdbc.execute("TRUNCATE TABLE notificacao, espera, cliente, bloqueio, horario_de_trabalho, profissional_servico, profissional, "
                 + "servico, usuario, empresa RESTART IDENTITY CASCADE");
     }
 
     protected int contar(String sql, Object... argumentos) {
         Integer total = jdbc.queryForObject(sql, Integer.class, argumentos);
         return total == null ? 0 : total;
+    }
+
+    protected static String enderecoDoMailpit() {
+        return "http://" + MAILPIT.getHost() + ":" + MAILPIT.getMappedPort(8025);
     }
 
     protected static String bearer(String token) {

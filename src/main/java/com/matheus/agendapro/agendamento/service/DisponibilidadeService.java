@@ -68,19 +68,39 @@ public class DisponibilidadeService {
         Duration duracao = Duration.ofMinutes(
                 exigirServicoDoProfissional(empresaId, profissional, servicoId).getDuracaoMinutos());
 
-        List<Instant> inicios = grade(profissional, dia, fusoDaEmpresa(empresaId), duracao);
+        return new HorariosLivresResponse(profissionalId, servicoId, dia, livres(profissional, dia, duracao));
+    }
+
+    /** Como livres(), mas sem recusar: cadastro desativado ou desvinculado é só "nenhuma vaga". */
+    List<Instant> vagas(Profissional profissional, Servico servico, LocalDate dia) {
+        boolean atende = profissional.isAtivo() && servico.isAtivo()
+                && vinculos.existsByEmpresaIdAndProfissionalIdAndServicoId(
+                        profissional.getEmpresaId(), profissional.getId(), servico.getId());
+        return atende ? livres(profissional, dia, Duration.ofMinutes(servico.getDuracaoMinutos())) : List.of();
+    }
+
+    /** O serviço cabe no expediente do dia, mesmo que não haja horário livre agora. */
+    void exigirExpediente(Profissional profissional, Servico servico, LocalDate dia) {
+        exigirAtivo(profissional);
+        if (grade(profissional, dia, fusoDaEmpresa(profissional.getEmpresaId()),
+                Duration.ofMinutes(servico.getDuracaoMinutos())).isEmpty()) {
+            throw new ParametroInvalidoException("O profissional não atende nesse dia. Escolha outro.");
+        }
+    }
+
+    private List<Instant> livres(Profissional profissional, LocalDate dia, Duration duracao) {
+        List<Instant> inicios = grade(profissional, dia, fusoDaEmpresa(profissional.getEmpresaId()), duracao);
         if (inicios.isEmpty()) {
-            return new HorariosLivresResponse(profissionalId, servicoId, dia, inicios);
+            return inicios;
         }
         // uma consulta para o dia inteiro, em vez de uma por horário
         List<Periodo> ocupados =
                 ocupados(profissional, inicios.getFirst(), inicios.getLast().plus(duracao), null);
         Instant agora = relogio.instant();
-        List<Instant> livres = inicios.stream()
+        return inicios.stream()
                 .filter(inicio -> inicio.isAfter(agora))
                 .filter(inicio -> ocupados.stream().noneMatch(ocupado -> ocupado.cruza(inicio, inicio.plus(duracao))))
                 .toList();
-        return new HorariosLivresResponse(profissionalId, servicoId, dia, livres);
     }
 
     /** O serviço existe na empresa, está ativo e é executado por este profissional. */

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 import type { Papel } from './api'
 import { Casca } from './componentes/Casca'
 import { Agenda } from './paginas/Agenda'
@@ -16,16 +16,19 @@ const inicioDe = (papel: Papel) => (papel === 'CLIENTE' ? '/meus-horarios' : '/a
 /** Só conforto: leva cada papel à tela certa. Quem protege os dados é a API. */
 function So({ papeis, children }: { papeis: Papel[]; children: ReactNode }) {
   const { eu } = useSessao()
+  const { pathname, search } = useLocation()
   if (eu === undefined) return <p className="aguarde">Abrindo…</p>
-  if (eu === null) return <Navigate to="/entrar" replace />
+  // guarda a tela pedida: quem chega pelo link do e-mail volta para ela depois de entrar
+  if (eu === null) return <Navigate to="/entrar" replace state={{ destino: pathname + search }} />
   if (!papeis.includes(eu.papel)) return <Navigate to={inicioDe(eu.papel)} replace />
   return <Casca>{children}</Casca>
 }
 
 function SemLogin({ children }: { children: ReactNode }) {
   const { eu } = useSessao()
+  const destino: string | undefined = useLocation().state?.destino
   if (eu === undefined) return <p className="aguarde">Abrindo…</p>
-  return eu ? <Navigate to={inicioDe(eu.papel)} replace /> : children
+  return eu ? <Navigate to={destino ?? inicioDe(eu.papel)} replace /> : children
 }
 
 export function App() {

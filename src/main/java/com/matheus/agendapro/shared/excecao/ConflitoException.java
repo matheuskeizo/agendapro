@@ -63,6 +63,11 @@ public class ConflitoException extends RuntimeException {
                 "Já existe agendamento nesse período. Cancele ou remarque antes de bloquear.");
     }
 
+    public static ConflitoException jaNaEspera() {
+        return new ConflitoException(
+                "JA_NA_ESPERA", "Já na lista de espera", "Você já está na lista de espera deste dia.");
+    }
+
     public String getCodigo() {
         return codigo;
     }

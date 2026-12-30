@@ -19,7 +19,9 @@ Agendamento online para salões, clínicas e estúdios.
 ## Destaques
 
 - **Nunca marca em dobro.** Quem garante é o PostgreSQL, com uma restrição de exclusão, e não só um `if` na aplicação. Um teste solta 8 requisições juntas para o mesmo horário, 10 vezes: sempre uma recebe 201 e sete recebem 409.
-- **O teste prova o que diz.** Retirando a restrição do banco, ele falha nas 10 repetições.
+- **O horário que vaga volta para a agenda.** Alguém cancelou? Quem estava na lista de espera daquele dia recebe um e-mail com o link, e o primeiro a marcar fica com o horário.
+- **Nenhum aviso se perde.** O e-mail entra na fila na mesma transação do agendamento. Com o servidor de e-mail fora do ar, a marcação funciona e o aviso sai depois.
+- **O teste prova o que diz.** Retirando a restrição do banco, o teste da disputa falha nas 10 repetições.
 - **Isolamento entre empresas.** Todas dividem o mesmo banco. Uma suíte tenta ler e alterar dados de uma empresa com o token de outra: id alheio responde 404, como se não existisse, e as listas só trazem o que é da própria empresa.
 - **Quatro papéis.** Admin, profissional, recepção e cliente, com cada permissão conferida por teste.
 
@@ -32,12 +34,12 @@ Agendamento online para salões, clínicas e estúdios.
 - [x] Interface em React: entrada, agenda do dia, marcar, remarcar e cancelar
 - [ ] Telas de cadastro: serviços, equipe, expediente e clientes
 - [ ] Suíte completa de isolamento e log de auditoria
-- [ ] E-mails e lista de espera, para preencher o horário que vagou
+- [x] E-mails, lembretes e lista de espera, para preencher o horário que vagou
 - [ ] Painel do dono e demonstração online
 
 ## Stack
 
-Java 25, Spring Boot 4.1, Maven, PostgreSQL 17 com Flyway, Spring Security com JWT, Docker Compose e Testcontainers. Na interface, React 19 com TypeScript, Vite, React Router e Vitest. O e-mail (Mailpit no desenvolvimento) entra nas próximas fases.
+Java 25, Spring Boot 4.1, Maven, PostgreSQL 17 com Flyway, Spring Security com JWT, Docker Compose e Testcontainers. Na interface, React 19 com TypeScript, Vite, React Router e Vitest. E-mail com Spring Mail, e Mailpit no desenvolvimento.
 
 ## Pré-requisitos
 
@@ -78,6 +80,8 @@ npm run dev
 
 O `npm run demo` usa só a API e mostra no fim os logins de cada papel.
 
+Os e-mails caem no Mailpit, uma caixa de entrada falsa: <http://localhost:8026>. Para enviar de verdade, preencha as variáveis `SMTP_*` do `.env`.
+
 As portas padrão (5433, 8081, 8026 e 1026) são diferentes das do FinTrack de propósito, para os dois projetos rodarem juntos.
 
 ## Testes
@@ -86,7 +90,7 @@ As portas padrão (5433, 8081, 8026 e 1026) são diferentes das do FinTrack de p
 mvn verify
 ```
 
-Os testes de integração (`*IT`) sobem a aplicação contra um PostgreSQL de verdade em container, então o Docker precisa estar ligado. O GitHub Actions roda o mesmo comando a cada push.
+Os testes de integração (`*IT`) sobem a aplicação contra um PostgreSQL e um Mailpit de verdade, em containers, então o Docker precisa estar ligado. O GitHub Actions roda o mesmo comando a cada push.
 
 Os de concorrência ficam em `ConcorrenciaDeAgendamentoIT`. Os da interface rodam com `npm test`, dentro de `web/`.
 
@@ -141,6 +145,9 @@ Agendamentos (fase 3B). Os quatro papéis usam as mesmas rotas, e cada um alcan�
 | `POST /agendamentos/{id}/cancelar` | Todos | Cancela e libera o horário |
 | `POST /agendamentos/{id}/remarcar` | Todos | Muda o início (`{"inicio": "..."}`) |
 | `POST /agendamentos/{id}/concluir`, `/faltou` | Admin, recepção ou o próprio profissional | Encerra o atendimento, depois do horário de início |
+| `POST /espera` | Cliente | Entra na lista de espera (`profissionalId`, `servicoId` e `dia`) |
+| `GET /espera` | Cliente | Lista as próprias esperas, de hoje em diante |
+| `DELETE /espera/{id}` | Cliente | Sai da lista |
 
 Um passeio completo pela API:
 
@@ -212,7 +219,7 @@ curl -s -X POST localhost:8081/agendamentos -H "Authorization: Bearer $TOKEN" -H
 - **Ficha:** nome e telefone são obrigatórios, o e-mail é opcional (em branco vale como sem e-mail). O telefone é guardado só com os dígitos: "(11) 98765-4321" vira `11987654321`. Aceita DDD mais 8 ou 9 dígitos (10 ou 11 no total), e o DDD não começa com zero.
 - **E-mail:** quando existe, é único entre os clientes da empresa, sem diferenciar maiúsculas de minúsculas. Quem não tem e-mail não entra na regra.
 - **Duas formas de existir:** a recepção cadastra o cliente sem login, ou o próprio cliente se cadastra em `POST /auth/cadastro`, que cria o login (papel `CLIENTE`) e a ficha na mesma transação, ou saem os dois ou nenhum.
-- **Autocadastro não assume ficha existente.** Ainda não há confirmação por e-mail (Fase 5), e ligar pela simples digitação de um e-mail deixaria qualquer pessoa tomar a ficha de outra. Então um e-mail que já está em uso, em login ou em ficha, recebe 409 `EMAIL_JA_CADASTRADO`. Consequência conhecida: quem a recepção já cadastrou com e-mail não consegue se autocadastrar com ele.
+- **Autocadastro não assume ficha existente.** Ainda não há confirmação de e-mail, e ligar pela simples digitação de um e-mail deixaria qualquer pessoa tomar a ficha de outra. Então um e-mail que já está em uso, em login ou em ficha, recebe 409 `EMAIL_JA_CADASTRADO`. Consequência conhecida: quem a recepção já cadastrou com e-mail não consegue se autocadastrar com ele.
 - **Quem tem login:** o e-mail da ficha é o do login e não muda pela ficha (400). O nome acompanha nos dois lugares. Desativar a ficha desativa o login (e reativar reativa), e o cliente passa a receber 401 no login. O token que ele já tem vale até expirar.
 - **Só desativa, não apaga:** os agendamentos apontam para o cliente.
 - **Busca por nome** sem diferenciar maiúsculas, e `%` ou `_` na busca valem como caracteres comuns.
@@ -234,6 +241,22 @@ curl -s -X POST localhost:8081/agendamentos -H "Authorization: Bearer $TOKEN" -H
 1. **Aplicação:** confere o expediente, os bloqueios e os agendamentos, e recusa cedo com uma mensagem clara.
 2. **Banco:** se duas requisições passam juntas pela conferência, a restrição `ex_agendamento_sem_sobreposicao` deixa só uma gravar. Às vezes as duas ficam esperando uma pela outra e o PostgreSQL encerra uma por deadlock. Nos dois casos, quem perde recebe 409 `HORARIO_OCUPADO`.
 3. **Trava para os bloqueios:** a restrição só enxerga a tabela de agendamentos. Por isso, quem agenda pega uma trava compartilhada na linha do profissional e quem bloqueia pega a exclusiva: um espera o outro.
+
+### Regras dos avisos e da lista de espera
+
+- **Quando sai e-mail:** ao marcar, remarcar e cancelar, um lembrete 24 horas antes e quando abre uma vaga. Cliente sem e-mail não recebe nada.
+- **Lembrete uma vez só** por horário. Quem marca com menos de 24 horas já recebeu a confirmação e não ganha lembrete.
+- **A vaga não fica reservada.** Todos os que esperam por aquele dia e cabem no período são avisados e marcam pelo caminho normal, onde o banco decide quem chegou primeiro.
+- **O que abre vaga:** cancelar e remarcar. Apagar um bloqueio ou ampliar o expediente ainda não avisa ninguém.
+- **Sai da lista** quem marca o que esperava. Se tinha sido avisado de uma vaga, o agendamento fica com `da_espera`: é o horário recuperado.
+
+### Como o e-mail sai
+
+1. O texto entra na tabela `notificacao` na mesma transação do agendamento. Se um não vale, o outro também não.
+2. A cada 5 segundos, uma tarefa pega um e-mail por vez com `FOR UPDATE SKIP LOCKED`: duas instâncias da aplicação não mandam o mesmo.
+3. Se o envio falha, tenta de novo em 2, 4, 8 minutos e assim por diante, até 10 vezes.
+
+Limite conhecido: se a aplicação cair entre enviar e gravar que enviou, aquele e-mail sai repetido. Repetir um aviso é melhor do que perdê-lo.
 
 ### Como o login funciona
 
@@ -259,7 +282,7 @@ Todo erro vem como `application/problem+json`, com um `codigo` estável para o f
 | 401 | `NAO_AUTENTICADO` | Token ausente, inválido ou expirado |
 | 403 | `ACESSO_NEGADO` | Token válido, mas o papel não pode usar a rota |
 | 404 | `USUARIO_NAO_ENCONTRADO` | O usuário do token não existe mais |
-| 404 | `SERVICO_NAO_ENCONTRADO`, `PROFISSIONAL_NAO_ENCONTRADO`, `HORARIO_NAO_ENCONTRADO`, `BLOQUEIO_NAO_ENCONTRADO`, `CLIENTE_NAO_ENCONTRADO`, `AGENDAMENTO_NAO_ENCONTRADO` | Não existe com esse id na sua empresa (inclui os que são de outra empresa) |
+| 404 | `SERVICO_NAO_ENCONTRADO`, `PROFISSIONAL_NAO_ENCONTRADO`, `HORARIO_NAO_ENCONTRADO`, `BLOQUEIO_NAO_ENCONTRADO`, `CLIENTE_NAO_ENCONTRADO`, `AGENDAMENTO_NAO_ENCONTRADO`, `ESPERA_NAO_ENCONTRADA` | Não existe com esse id na sua empresa (inclui os que são de outra empresa) |
 | 404 | `EMPRESA_NAO_ENCONTRADA` | No autocadastro, não existe empresa com o código informado |
 | 409 | `CODIGO_DE_EMPRESA_EM_USO` | Já existe empresa com esse código |
 | 409 | `EMAIL_JA_CADASTRADO` | Já existe usuário (ou, no autocadastro, cliente) com esse e-mail nesta empresa |
@@ -272,6 +295,7 @@ Todo erro vem como `application/problem+json`, com um `codigo` estável para o f
 | 409 | `ANTECEDENCIA_MINIMA` | O cliente tentou cancelar ou remarcar em cima da hora |
 | 409 | `AGENDAMENTO_ENCERRADO` | O agendamento já foi cancelado, concluído ou marcado como falta |
 | 409 | `AGENDAMENTO_NAO_INICIADO` | Tentativa de concluir ou marcar falta antes do início |
+| 409 | `JA_NA_ESPERA` | O cliente já está na lista de espera daquele dia |
 | 500 | `ERRO_INTERNO` | Falha inesperada (o detalhe vai só para o log) |
 
 ## Papéis e permissões
@@ -292,6 +316,7 @@ A primeira tabela já está valendo e é conferida por testes (`SegurancaConfigT
 | Criar agendamento | Sim | Na própria agenda | Para qualquer cliente | Só para si |
 | Cancelar ou remarcar | Sim | Na própria agenda | Sim | Só os seus, até 2 horas antes |
 | Concluir ou marcar falta | Sim | Na própria agenda | Sim | Não |
+| Entrar na lista de espera | Não | Não | Não | Só para si |
 | Criar a própria conta | Rota pública (`POST /auth/cadastro`) | | | |
 
 O profissional não vê fichas de clientes (telefone e e-mail são dado pessoal). Ele vê só o nome, na própria agenda e na busca para marcar um horário.
@@ -305,7 +330,7 @@ Ainda não existe, mantido como proposta:
 
 ## Modelo de dados
 
-`empresa` e `usuario` existem desde a V2; `servico`, `profissional`, `profissional_servico`, `horario_de_trabalho` e `bloqueio` vieram na V3, `cliente` na V4 e `agendamento` na V5. Notificação e auditoria ainda são rascunho. Toda tabela, menos `empresa`, carrega também `empresa_id` (omitido no desenho para não poluir).
+`empresa` e `usuario` existem desde a V2; `servico`, `profissional`, `profissional_servico`, `horario_de_trabalho` e `bloqueio` vieram na V3, `cliente` na V4 `agendamento` na V5, e `notificacao` e `espera` na V6. Auditoria ainda é rascunho. Toda tabela, menos `empresa`, carrega também `empresa_id` (omitido no desenho para não poluir).
 
 ```mermaid
 erDiagram
@@ -321,7 +346,10 @@ erDiagram
     PROFISSIONAL ||--o{ AGENDAMENTO : atende
     CLIENTE ||--o{ AGENDAMENTO : marca
     SERVICO ||--o{ AGENDAMENTO : "é agendado em"
-    AGENDAMENTO ||--o{ NOTIFICACAO : gera
+    CLIENTE ||--o{ ESPERA : "espera vaga"
+    PROFISSIONAL ||--o{ ESPERA : "é esperado em"
+    SERVICO ||--o{ ESPERA : "é esperado em"
+    AGENDAMENTO |o--o{ NOTIFICACAO : gera
     USUARIO ||--o{ LOG_DE_AUDITORIA : gera
 
     EMPRESA {
@@ -389,6 +417,23 @@ erDiagram
         timestamptz fim "sem sobreposição por profissional"
         numeric preco "copiado do serviço na marcação"
         varchar status "AGENDADO, CONCLUIDO, CANCELADO ou FALTOU"
+        boolean da_espera "marcado depois de um aviso de vaga"
+    }
+    ESPERA {
+        bigint id PK
+        bigint cliente_id FK
+        bigint profissional_id FK
+        bigint servico_id FK
+        date dia "no fuso da empresa"
+        timestamptz avisada_em
+    }
+    NOTIFICACAO {
+        bigint id PK
+        bigint agendamento_id FK "vazio no aviso de vaga"
+        varchar tipo
+        varchar destinatario
+        int tentativas
+        timestamptz enviada_em "vazio enquanto está na fila"
     }
 ```
 
@@ -413,11 +458,13 @@ erDiagram
 | Apagar | Serviço e profissional se desativam; horário e bloqueio se apagam | Os agendamentos apontam para serviço e profissional |
 | Horário de trabalho | `TIME` na hora local da empresa; bloqueio em `TIMESTAMPTZ` | O expediente se repete toda semana na hora do relógio, a folga é um momento específico |
 | Cliente | Pode ter login próprio (autocadastro) ou ser cadastrado só pela recepção | Mais realista, e custa pouco |
-| Autocadastro | Rota pública que cria login `CLIENTE` e ficha numa transação e nunca assume uma ficha existente | Sem confirmação por e-mail, ligar pelo e-mail deixaria alguém tomar a ficha (e o histórico) de outra pessoa. A confirmação entra na Fase 5 |
+| Autocadastro | Rota pública que cria login `CLIENTE` e ficha numa transação e nunca assume uma ficha existente | Sem confirmação por e-mail, ligar pelo e-mail deixaria alguém tomar a ficha (e o histórico) de outra pessoa. |
 | Ficha de cliente | Só admin e recepção; o cliente só a própria, em `/clientes/me` | Telefone e e-mail são dado pessoal, e o profissional só precisa do nome na agenda |
 | Login segue a ficha | Desativar a ficha desativa o login; o e-mail do login não muda pela ficha | Um cliente desativado não pode continuar entrando, e e-mail e login divergentes o deixariam sem acesso |
 | Telefone | Só dígitos, 10 ou 11, DDD sem zero à frente | Um formato só no banco, e a tela formata como quiser |
 | Cancelamento pelo cliente | Mínimo de 2 horas de antecedência; admin e recepção cancelam a qualquer hora | Dá tempo de oferecer o horário a outra pessoa |
+| E-mail | Fila no próprio PostgreSQL, gravada com o agendamento | Enviar dentro da requisição prenderia a marcação ao servidor de e-mail. Uma fila separada seria mais um serviço para operar |
+| Lista de espera | Avisa todos e não reserva a vaga | Reservar por alguns minutos deixaria o horário parado se a pessoa não visse o e-mail |
 | Fora do escopo | Redis, WebSocket e microsserviços | Nenhum problema do projeto pede isso |
 
 ### Decisões da interface
@@ -438,7 +485,7 @@ erDiagram
 ├── .env.example           modelo das variáveis (o .env não vai pro Git)
 ├── web/                   interface em React (telas em src/paginas, dados de demonstração em scripts/)
 └── src/
-    ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, servico, profissional, agenda, cliente, agendamento, config, shared
+    ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, servico, profissional, agenda, cliente, agendamento, notificacao, config, shared
     ├── main/resources/    application.yml e migrações Flyway (db/migration)
     └── test/              testes (integração em integracao/)
 ```

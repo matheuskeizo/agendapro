@@ -62,6 +62,13 @@ export interface Agendamento {
   status: Status
 }
 
+export interface Espera {
+  id: number
+  profissionalNome: string
+  servicoNome: string
+  dia: string
+}
+
 /** O codigo é o contrato com a API: a tela decide por ele, nunca pelo texto da mensagem. */
 export class ErroDaApi extends Error {
   readonly status: number
@@ -110,13 +117,14 @@ async function pedir<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
       campos?.join('. ') ?? problema?.detail ?? 'O servidor não respondeu como esperado. Tente de novo.',
     )
   }
-  return resposta.json()
+  return resposta.status === 204 ? (undefined as T) : resposta.json()
 }
 
 export const api = {
   buscar: <T>(caminho: string) => pedir<T>(caminho),
   enviar: <T>(caminho: string, corpo?: unknown) =>
     pedir<T>(caminho, { method: 'POST', body: corpo === undefined ? undefined : JSON.stringify(corpo) }),
+  apagar: (caminho: string) => pedir<void>(caminho, { method: 'DELETE' }),
   /** Junta todas as páginas de uma lista (a API devolve no máximo 100 por vez). */
   async todos<T>(caminho: string): Promise<T[]> {
     const itens: T[] = []

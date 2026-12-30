@@ -28,6 +28,7 @@ import com.matheus.agendapro.auth.UsuarioLogado;
 import com.matheus.agendapro.cliente.model.Cliente;
 import com.matheus.agendapro.cliente.repository.ClienteRepository;
 import com.matheus.agendapro.config.AgendamentoProperties;
+import com.matheus.agendapro.notificacao.service.NotificacaoService;
 import com.matheus.agendapro.profissional.model.Profissional;
 import com.matheus.agendapro.profissional.repository.ProfissionalRepository;
 import com.matheus.agendapro.profissional.service.AcessoAoProfissional;
@@ -56,6 +57,8 @@ public class AgendamentoService {
     private final ServicoRepository servicos;
     private final AcessoAoProfissional acesso;
     private final DisponibilidadeService disponibilidade;
+    private final EsperaService espera;
+    private final NotificacaoService notificacoes;
     private final AgendamentoProperties propriedades;
     private final Clock relogio;
 
@@ -66,6 +69,8 @@ public class AgendamentoService {
             ServicoRepository servicos,
             AcessoAoProfissional acesso,
             DisponibilidadeService disponibilidade,
+            EsperaService espera,
+            NotificacaoService notificacoes,
             AgendamentoProperties propriedades,
             Clock relogio) {
         this.agendamentos = agendamentos;
@@ -74,6 +79,8 @@ public class AgendamentoService {
         this.servicos = servicos;
         this.acesso = acesso;
         this.disponibilidade = disponibilidade;
+        this.espera = espera;
+        this.notificacoes = notificacoes;
         this.propriedades = propriedades;
         this.relogio = relogio;
     }
@@ -93,9 +100,14 @@ public class AgendamentoService {
         Duration duracao = Duration.ofMinutes(servico.getDuracaoMinutos());
         disponibilidade.exigirLivre(profissional, inicio, duracao, null);
 
-        return responder(logado, gravar(new Agendamento(
+        Agendamento marcado = gravar(new Agendamento(
                 empresaId, profissional.getId(), cliente.getId(), servico.getId(), inicio, inicio.plus(duracao),
-                servico.getPreco(), relogio.instant())));
+                servico.getPreco(), relogio.instant()));
+        if (espera.atender(marcado)) {
+            marcado.marcarComoDaEspera();
+        }
+        notificacoes.confirmar(marcado);
+        return responder(logado, marcado);
     }
 
     @Transactional(readOnly = true)
@@ -141,6 +153,8 @@ public class AgendamentoService {
         Agendamento agendamento = travarEmAberto(logado, id);
         exigirAntecedencia(logado, agendamento);
         agendamento.mudarStatus(StatusDoAgendamento.CANCELADO);
+        notificacoes.avisarCancelamento(agendamento);
+        avisarVaga(agendamento, agendamento.getInicio(), agendamento.getFim());
         return responder(logado, agendamento);
     }
 
@@ -155,8 +169,18 @@ public class AgendamentoService {
         Duration duracao = Duration.between(agendamento.getInicio(), agendamento.getFim());
         disponibilidade.exigirLivre(profissional, inicio, duracao, id);
 
+        Instant inicioAntigo = agendamento.getInicio();
+        Instant fimAntigo = agendamento.getFim();
         agendamento.remarcar(inicio, inicio.plus(duracao));
-        return responder(logado, gravar(agendamento));
+        gravar(agendamento);
+        notificacoes.avisarRemarcacao(agendamento);
+        avisarVaga(agendamento, inicioAntigo, fimAntigo);
+        return responder(logado, agendamento);
+    }
+
+    private void avisarVaga(Agendamento agendamento, Instant inicio, Instant fim) {
+        espera.avisarVaga(agendamento.getEmpresaId(), agendamento.getProfissionalId(), agendamento.getClienteId(),
+                inicio, fim);
     }
 
     @Transactional

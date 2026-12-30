@@ -46,6 +46,7 @@ import com.matheus.agendapro.auth.UsuarioLogado;
 import com.matheus.agendapro.cliente.model.Cliente;
 import com.matheus.agendapro.cliente.repository.ClienteRepository;
 import com.matheus.agendapro.config.AgendamentoProperties;
+import com.matheus.agendapro.notificacao.service.NotificacaoService;
 import com.matheus.agendapro.profissional.model.Profissional;
 import com.matheus.agendapro.profissional.repository.ProfissionalRepository;
 import com.matheus.agendapro.profissional.service.AcessoAoProfissional;
@@ -85,6 +86,10 @@ class AgendamentoServiceTest {
     private AcessoAoProfissional acesso;
     @Mock
     private DisponibilidadeService disponibilidade;
+    @Mock
+    private EsperaService espera;
+    @Mock
+    private NotificacaoService notificacoes;
 
     private final Profissional bia = profissional(PROFISSIONAL_ID, EMPRESA_ID, "Bia Lima", BIA.id());
     private final Servico corte = servico(SERVICO_ID, EMPRESA_ID, "Corte", 30, "40.00");
@@ -314,6 +319,7 @@ class AgendamentoServiceTest {
     private AgendamentoService aAntecedencia(int horas, int minutos) {
         Instant agora = INICIO.minus(Duration.ofMinutes(horas * 60L + minutos));
         return new AgendamentoService(agendamentos, profissionais, clientes, servicos, acesso, disponibilidade,
+                espera, notificacoes,
                 new AgendamentoProperties(Duration.ofHours(2)), Clock.fixed(agora, ZoneOffset.UTC));
     }
 

@@ -1,7 +1,7 @@
-// Preenche um banco vazio com um salão fictício, usando só a API. Uso: npm run demo
+// Cria um salão fictício, usando só a API. Uso: npm run demo
 const API = process.env.API_URL ?? 'http://localhost:8081'
 const SENHA = 'demonstracao-123'
-const EMPRESA = 'studio-aurora'
+const EMPRESA = process.env.EMPRESA ?? 'studio-aurora'
 
 async function chamar(metodo, caminho, corpo, token) {
   const resposta = await fetch(API + caminho, {
@@ -12,7 +12,7 @@ async function chamar(metodo, caminho, corpo, token) {
   const dados = await resposta.json().catch(() => null)
   if (!resposta.ok) {
     if (dados?.codigo === 'CODIGO_DE_EMPRESA_EM_USO') {
-      console.error(`O salão "${EMPRESA}" já existe neste banco. Nada foi alterado.`)
+      console.error(`O salão "${EMPRESA}" já existe neste banco. Nada foi alterado. Para criar outro: EMPRESA=studio-demo npm run demo`)
       process.exit(1)
     }
     throw new Error(`${metodo} ${caminho}: ${resposta.status} ${dados?.detail ?? ''}`)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api } from '../api'
+import { api, ErroDaApi, mensagemDe } from '../api'
 import { escreverDia, hojeEm, hora, semanaDe, somarDias } from '../datas'
 import { useEu } from '../sessao'
 import { useBusca } from '../useBusca'
@@ -15,7 +15,8 @@ interface Props {
 }
 
 export function EscolherHorario({ profissionalId, servicoId, diaInicial, versao, escolhido, aoEscolher }: Props) {
-  const fuso = useEu().empresa.fusoHorario
+  const eu = useEu()
+  const fuso = eu.empresa.fusoHorario
   const hoje = hojeEm(fuso)
   const [dia, setDia] = useState(diaInicial && diaInicial > hoje ? diaInicial : hoje)
 
@@ -51,6 +52,9 @@ export function EscolherHorario({ profissionalId, servicoId, diaInicial, versao,
           <p className="aviso-calmo">Nenhum horário livre neste dia. Tente outro.</p>
         )}
       </div>
+      {eu.papel === 'CLIENTE' && livres.dados?.inicios.length === 0 && (
+        <EntrarNaEspera key={caminho} profissionalId={profissionalId} servicoId={servicoId} dia={dia} />
+      )}
       <div className="horas" role="group" aria-label="Horários livres">
         {livres.dados?.inicios.map((inicio) => (
           <button key={inicio} type="button" aria-pressed={inicio === escolhido} onClick={() => aoEscolher(inicio)}>
@@ -58,6 +62,37 @@ export function EscolherHorario({ profissionalId, servicoId, diaInicial, versao,
           </button>
         ))}
       </div>
+    </div>
+  )
+}
+
+function EntrarNaEspera(pedido: { profissionalId: number; servicoId: number; dia: string }) {
+  const [situacao, setSituacao] = useState<'fora' | 'enviando' | 'dentro'>('fora')
+  const [erro, setErro] = useState('')
+
+  async function entrar() {
+    setSituacao('enviando')
+    setErro('')
+    try {
+      await api.enviar('/espera', pedido)
+      setSituacao('dentro')
+    } catch (e) {
+      const jaEstava = e instanceof ErroDaApi && e.codigo === 'JA_NA_ESPERA'
+      setSituacao(jaEstava ? 'dentro' : 'fora')
+      if (!jaEstava) setErro(mensagemDe(e))
+    }
+  }
+
+  return (
+    <div className="espera" aria-live="polite">
+      {situacao === 'dentro'
+        ? <p className="aviso-feito">Você está na lista de espera. Se abrir um horário, avisamos por e-mail.</p>
+        : (
+          <button type="button" className="botao-claro" disabled={situacao === 'enviando'} onClick={entrar}>
+            Avise-me se abrir um horário
+          </button>
+        )}
+      {erro && <p className="erro" role="alert">{erro}</p>}
     </div>
   )
 }

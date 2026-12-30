@@ -44,6 +44,11 @@ public class RecursoNaoEncontradoException extends RuntimeException {
                 "AGENDAMENTO_NAO_ENCONTRADO", "Agendamento não encontrado", "Agendamento não encontrado.");
     }
 
+    public static RecursoNaoEncontradoException espera() {
+        return new RecursoNaoEncontradoException(
+                "ESPERA_NAO_ENCONTRADA", "Espera não encontrada", "Você não está nessa lista de espera.");
+    }
+
     public static RecursoNaoEncontradoException empresa() {
         return new RecursoNaoEncontradoException(
                 "EMPRESA_NAO_ENCONTRADA", "Empresa não encontrada", "Não existe empresa com esse código.");

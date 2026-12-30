@@ -52,6 +52,9 @@ public class Agendamento {
     @Column(name = "criado_em", nullable = false)
     private Instant criadoEm;
 
+    @Column(name = "da_espera", nullable = false)
+    private boolean daEspera;
+
     protected Agendamento() {
     }
 
@@ -76,6 +79,11 @@ public class Agendamento {
 
     public void mudarStatus(StatusDoAgendamento status) {
         this.status = status;
+    }
+
+    /** Quem marcou tinha sido avisado de uma vaga pela lista de espera. */
+    public void marcarComoDaEspera() {
+        this.daEspera = true;
     }
 
     public Long getId() {

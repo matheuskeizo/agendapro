@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { api, NOME_DO_STATUS, type Agendamento } from '../api'
+import { api, mensagemDe, NOME_DO_STATUS, type Agendamento, type Espera } from '../api'
 import { DetalheDoAgendamento } from '../componentes/DetalheDoAgendamento'
 import { escreverDia, hojeEm, hora, somarDias } from '../datas'
 import { useEu } from '../sessao'
@@ -15,6 +15,8 @@ export function MeusHorarios() {
 
   const meus = useBusca('meus', () =>
     api.todos<Agendamento>(`/agendamentos?de=${somarDias(hoje, -365)}&ate=${somarDias(hoje, 365)}`))
+
+  const esperas = useBusca('espera', () => api.buscar<Espera[]>('/espera'))
 
   const [agora] = useState(() => new Date())
   const proximos = meus.dados?.filter((a) => a.status === 'AGENDADO' && new Date(a.fim) > agora) ?? []
@@ -32,6 +34,16 @@ export function MeusHorarios() {
       )}
       <Lista itens={proximos} fuso={fuso} aoAbrir={setAberto} />
 
+      {esperas.erro && <p className="erro">{esperas.erro}</p>}
+      {!!esperas.dados?.length && (
+        <>
+          <h2>Lista de espera</h2>
+          <ul className="lista">
+            {esperas.dados.map((e) => <ItemDaEspera key={e.id} espera={e} aoSair={esperas.recarregar} />)}
+          </ul>
+        </>
+      )}
+
       {anteriores.length > 0 && (
         <>
           <h2>Anteriores e cancelados</h2>
@@ -44,6 +56,24 @@ export function MeusHorarios() {
           aoMudar={(mensagem) => { setAberto(null); setAviso(mensagem); meus.recarregar() }} />
       )}
     </div>
+  )
+}
+
+function ItemDaEspera({ espera, aoSair }: { espera: Espera; aoSair: () => void }) {
+  const [erro, setErro] = useState('')
+  const dia = escreverDia(espera.dia, { weekday: 'long', day: 'numeric', month: 'long' })
+  return (
+    <li className="espera-item">
+      <span className="lista-texto">
+        <b>{espera.servicoNome}</b>
+        <span>{dia}, com {espera.profissionalNome}</span>
+        {erro && <span className="erro" role="alert">{erro}</span>}
+      </span>
+      <button type="button" className="botao-texto" aria-label={`Sair da lista de espera de ${dia}`}
+        onClick={() => api.apagar(`/espera/${espera.id}`).then(aoSair, (e) => setErro(mensagemDe(e)))}>
+        Sair da lista
+      </button>
+    </li>
   )
 }
 

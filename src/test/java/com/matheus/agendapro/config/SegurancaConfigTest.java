@@ -200,6 +200,10 @@ class SegurancaConfigTest {
         new Regra("GET", "/clientes/me", SO_CLIENTE),
         new Regra("PUT", "/clientes/me", SO_CLIENTE),
 
+        new Regra("GET", "/espera", SO_CLIENTE),
+        new Regra("POST", "/espera", SO_CLIENTE),
+        new Regra("DELETE", "/espera/1", SO_CLIENTE),
+
         new Regra("GET", "/agendamentos", QUALQUER_PAPEL),
         new Regra("POST", "/agendamentos", QUALQUER_PAPEL),
         new Regra("GET", "/agendamentos/1", QUALQUER_PAPEL),
@@ -412,7 +416,7 @@ class SegurancaConfigTest {
         }
 
         @RequestMapping(
-                path = {"/clientes", "/clientes/1", "/clientes/me", "/clientes/nomes"},
+                path = {"/espera", "/espera/1", "/clientes", "/clientes/1", "/clientes/me", "/clientes/nomes"},
                 method = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE})
         String rotasDeClientes() {
             return "ok";

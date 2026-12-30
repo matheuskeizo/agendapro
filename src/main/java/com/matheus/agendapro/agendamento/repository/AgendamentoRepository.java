@@ -48,4 +48,23 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
 
     boolean existsByEmpresaIdAndProfissionalIdAndStatusNotAndInicioLessThanAndFimGreaterThan(
             Long empresaId, Long profissionalId, StatusDoAgendamento status, Instant ate, Instant de);
+
+    /**
+     * Os que começam em (agora, ate] e ainda pedem lembrete, de todas as empresas: só a tarefa agendada usa.
+     * Fica de fora quem já recebeu algum aviso dentro da antecedência: um lembrete, ou a confirmação de um
+     * horário marcado em cima da hora.
+     */
+    @Query(nativeQuery = true, value = """
+            SELECT a.* FROM agendamento a
+            JOIN cliente c ON c.id = a.cliente_id AND c.email IS NOT NULL
+            WHERE a.status = 'AGENDADO'
+              AND a.inicio > :agora AND a.inicio <= :ate
+              AND NOT EXISTS (
+                  SELECT 1 FROM notificacao n
+                  WHERE n.agendamento_id = a.id
+                    AND n.criada_em > a.inicio - (CAST(:ate AS timestamptz) - CAST(:agora AS timestamptz)))
+            ORDER BY a.inicio, a.id
+            LIMIT 200
+            """)
+    List<Agendamento> semLembrete(@Param("agora") Instant agora, @Param("ate") Instant ate);
 }

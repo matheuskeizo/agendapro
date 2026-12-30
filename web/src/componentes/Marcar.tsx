@@ -10,8 +10,15 @@ interface Nome {
   nome: string
 }
 
+interface Props {
+  servicoInicial?: number
+  profissionalInicial?: number
+  diaInicial?: string
+  aoMarcar: (marcado: Agendamento) => void
+}
+
 /** O mesmo caminho para todos: serviço, profissional, horário. A equipe também diz para quem. */
-export function Marcar({ diaInicial, aoMarcar }: { diaInicial?: string; aoMarcar: (marcado: Agendamento) => void }) {
+export function Marcar({ servicoInicial, profissionalInicial, diaInicial, aoMarcar }: Props) {
   const eu = useEu()
   const ehEquipe = eu.papel !== 'CLIENTE'
   const cadastros = useBusca('cadastros', async () => {
@@ -24,8 +31,8 @@ export function Marcar({ diaInicial, aoMarcar }: { diaInicial?: string; aoMarcar
     return { servicos: servicos.filter((s) => visiveis.some((p) => p.servicoIds.includes(s.id))), profissionais: visiveis }
   })
 
-  const [servicoId, setServicoId] = useState<number | null>(null)
-  const [profissionalId, setProfissionalId] = useState<number | null>(null)
+  const [servicoId, setServicoId] = useState<number | null>(servicoInicial || null)
+  const [profissionalId, setProfissionalId] = useState<number | null>(profissionalInicial || null)
   const [cliente, setCliente] = useState<Nome | null>(null)
   const [inicio, setInicio] = useState<string | null>(null)
   const [versao, setVersao] = useState(0)
@@ -85,7 +92,7 @@ export function Marcar({ diaInicial, aoMarcar }: { diaInicial?: string; aoMarcar
         </div>
       </fieldset>
 
-      {servicoId !== null && (
+      {quemFaz.length > 0 && (
         <fieldset>
           <legend>Com quem</legend>
           <div className="opcoes">
@@ -100,7 +107,7 @@ export function Marcar({ diaInicial, aoMarcar }: { diaInicial?: string; aoMarcar
         </fieldset>
       )}
 
-      {servicoId !== null && profissionalId !== null && (
+      {servicoId !== null && quemFaz.some((p) => p.id === profissionalId) && profissionalId !== null && (
         <fieldset>
           <legend>Quando</legend>
           <EscolherHorario profissionalId={profissionalId} servicoId={servicoId} diaInicial={diaInicial}
