@@ -22,6 +22,13 @@ export function semanaDe(dia: string): string[] {
   return Array.from({ length: 7 }, (_, i) => somarDias(segunda, i))
 }
 
+/** Primeiro e último dia do mês, a tantos meses do dia informado. */
+export function mesDe(dia: string, distancia = 0): { de: string; ate: string } {
+  const [ano, mes] = dia.split('-').map(Number)
+  const dataDe = (m: number, d: number) => new Date(Date.UTC(ano, m, d)).toISOString().slice(0, 10)
+  return { de: dataDe(mes - 1 + distancia, 1), ate: dataDe(mes + distancia, 0) }
+}
+
 export function escreverDia(dia: string, formato: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat('pt-BR', { ...formato, timeZone: 'UTC' }).format(new Date(`${dia}T00:00:00Z`))
 }

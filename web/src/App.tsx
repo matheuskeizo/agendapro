@@ -7,6 +7,7 @@ import { CriarConta } from './paginas/CriarConta'
 import { Entrar } from './paginas/Entrar'
 import { MarcarHorario } from './paginas/MarcarHorario'
 import { MeusHorarios } from './paginas/MeusHorarios'
+import { Painel } from './paginas/Painel'
 import { useSessao } from './sessao'
 
 const EQUIPE: Papel[] = ['ADMIN', 'RECEPCAO', 'PROFISSIONAL']
@@ -37,6 +38,7 @@ export function App() {
       <Route path="/entrar" element={<SemLogin><Entrar /></SemLogin>} />
       <Route path="/criar-conta" element={<SemLogin><CriarConta /></SemLogin>} />
       <Route path="/agenda" element={<So papeis={EQUIPE}><Agenda /></So>} />
+      <Route path="/painel" element={<So papeis={['ADMIN']}><Painel /></So>} />
       <Route path="/meus-horarios" element={<So papeis={['CLIENTE']}><MeusHorarios /></So>} />
       <Route path="/marcar" element={<So papeis={['CLIENTE']}><MarcarHorario /></So>} />
       <Route path="*" element={<Navigate to="/entrar" replace />} />

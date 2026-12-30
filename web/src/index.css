@@ -177,6 +177,26 @@ legend { padding: 0; margin-bottom: 0.5rem; font-family: var(--titulo); font-siz
 .resultados button:hover { background: var(--fundo); }
 .resultados button:focus-visible { outline-offset: -3px; }
 
+/* painel */
+.painel { display: grid; gap: 1.5rem; max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
+.painel > * { min-width: 0; }
+.painel-mes { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
+.painel-pendencia { padding: 0.75rem 1rem; border: 1px dashed var(--tinta-suave); border-radius: 0.6rem; }
+.painel-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.5rem; margin: 0; }
+.painel-numeros dt { font-weight: 600; }
+.painel-numeros dd { margin: 0; color: var(--tinta-suave); }
+.painel-numeros b { display: block; font-family: var(--titulo); font-size: 2rem; line-height: 1.2; color: var(--tinta); }
+.painel-tabela { overflow-x: auto; border: 1px solid var(--linha); border-radius: 0.75rem; background: var(--papel); }
+.painel table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.painel caption { padding: 1rem 1rem 0.5rem; font-family: var(--titulo); font-size: 1.25rem; font-weight: 600; text-align: left; }
+.painel :is(th, td) { padding: 0.7rem 1rem; text-align: right; white-space: nowrap; }
+.painel th:first-child { text-align: left; }
+.painel thead th { font-weight: 500; color: var(--tinta-suave); }
+.painel tbody tr { border-top: 1px solid var(--linha); }
+.painel-faturado { width: 45%; }
+.painel-trilho { display: inline-block; width: calc(100% - 7.5rem); min-width: 6rem; margin-right: 0.75rem; vertical-align: middle; text-align: left; }
+.painel-trilho i { display: block; height: 0.9rem; border-radius: 0 4px 4px 0; background: var(--cor, var(--tinta-suave)); }
+
 /* cliente */
 .estreita { display: grid; gap: 1.25rem; max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
 .vazio { display: grid; gap: 1rem; justify-items: start; }
@@ -213,6 +233,8 @@ legend { padding: 0; margin-bottom: 0.5rem; font-family: var(--titulo); font-siz
   .porta-vitrine p { font-size: 1.25rem; }
   .porta-formulario { align-content: start; }
   .agenda { padding: 1rem; }
+  .painel { padding: 1rem; }
+  .painel-trilho { display: none; }
   h1 { font-size: 1.6rem; }
   .topo { padding: 0.6rem 1rem; }
   .topo nav { order: 3; flex-basis: 100%; }

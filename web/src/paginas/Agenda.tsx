@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { api, NOME_DO_STATUS, type Agendamento, type Bloqueio, type Expediente, type Pagina, type Profissional } from '../api'
+import { api, corDoProfissional, NOME_DO_STATUS, type Agendamento, type Bloqueio, type Expediente, type Pagina, type Profissional } from '../api'
 import { DetalheDoAgendamento } from '../componentes/DetalheDoAgendamento'
 import { Janela } from '../componentes/Janela'
 import { Marcar } from '../componentes/Marcar'
@@ -8,7 +8,6 @@ import { useEu } from '../sessao'
 import { useBusca } from '../useBusca'
 
 const PIXELS_POR_MINUTO = 1.7
-const QUANTAS_CORES = 6
 
 interface Coluna {
   profissional: Profissional
@@ -167,7 +166,7 @@ async function carregarDia(dia: string, usuarioId: number | null) {
   const profissionais = await api.todos<Profissional>('/profissionais?ativo=true')
   const visiveis = profissionais
     // a cor segue a posição na equipe inteira, para o profissional ver a mesma cor que a recepção vê
-    .map((profissional, i) => ({ profissional, cor: i % QUANTAS_CORES }))
+    .map((profissional, i) => ({ profissional, cor: corDoProfissional(i) }))
     .filter(({ profissional }) => usuarioId === null || profissional.usuarioId === usuarioId)
   if (visiveis.length === 0) return { colunas: [], agendamentos: [] }
 

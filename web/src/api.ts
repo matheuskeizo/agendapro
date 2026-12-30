@@ -35,6 +35,9 @@ export interface Profissional {
   servicoIds: number[]
 }
 
+/** A cor segue a posição na lista de ativos, igual em todas as telas (classes cor-0 a cor-5). */
+export const corDoProfissional = (posicao: number) => posicao % 6
+
 export interface Expediente {
   id: number
   diaDaSemana: number
@@ -67,6 +70,24 @@ export interface Espera {
   profissionalNome: string
   servicoNome: string
   dia: string
+}
+
+export interface Numeros {
+  concluidos: number
+  faturado: number
+  previstos: number
+  valorPrevisto: number
+  semBaixa: number
+  faltas: number
+  perdidoEmFaltas: number
+  cancelados: number
+  recuperados: number
+  valorRecuperado: number
+}
+
+export interface DadosDoPainel {
+  total: Numeros
+  profissionais: { id: number; nome: string; numeros: Numeros }[]
 }
 
 /** O codigo é o contrato com a API: a tela decide por ele, nunca pelo texto da mensagem. */

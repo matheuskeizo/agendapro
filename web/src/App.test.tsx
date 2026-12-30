@@ -146,3 +146,22 @@ test('o cliente vê a própria espera e sai dela', async () => {
 
   await vi.waitFor(() => expect(screen.queryByText(/Bia Lima/)).toBeNull())
 })
+
+test('o painel mostra o mês e avisa dos horários sem baixa', async () => {
+  const numeros = {
+    concluidos: 3, faturado: 260.5, previstos: 0, valorPrevisto: 0, semBaixa: 2, faltas: 1, perdidoEmFaltas: 80,
+    cancelados: 1, recuperados: 1, valorRecuperado: 120.5,
+  }
+  rotas['GET /painel'] = () => ({ corpo: { total: numeros, profissionais: [{ id: 10, nome: 'Bia Lima', numeros }] } })
+  abrir('/painel', 'ADMIN')
+
+  expect(await screen.findByText('1 falta, 25% dos atendimentos')).toBeTruthy()
+  expect(screen.getByText(/2 horários já passaram/)).toBeTruthy()
+  expect(screen.getByRole('row', { name: /Bia Lima.*260,50 3 1 1 1/ })).toBeTruthy()
+})
+
+test.each<Papel>(['RECEPCAO', 'PROFISSIONAL'])('%s não vê o painel', async (papel) => {
+  abrir('/painel', papel)
+  await screen.findByRole('heading', { name: 'Bia Lima' })
+  expect(screen.queryByRole('link', { name: 'Painel' })).toBeNull()
+})

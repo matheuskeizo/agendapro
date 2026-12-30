@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { diaDaSemana, hojeEm, hora, minutosNoDia, semanaDe, somarDias } from './datas'
+import { diaDaSemana, hojeEm, hora, minutosNoDia, semanaDe, somarDias, mesDe } from './datas'
 
 const SP = 'America/Sao_Paulo'
 
@@ -20,4 +20,10 @@ test('a semana começa na segunda e atravessa o ano', () => {
   expect(diaDaSemana('2027-01-03')).toBe(7)
   expect(semanaDe('2027-01-03')[0]).toBe('2026-12-28')
   expect(somarDias('2026-12-31', 1)).toBe('2027-01-01')
+})
+
+test('o mês vira o ano e respeita fevereiro', () => {
+  expect(mesDe('2026-12-29', 1)).toEqual({ de: '2027-01-01', ate: '2027-01-31' })
+  expect(mesDe('2028-01-31', 1)).toEqual({ de: '2028-02-01', ate: '2028-02-29' })
+  expect(mesDe('2027-01-10', -1)).toEqual({ de: '2026-12-01', ate: '2026-12-31' })
 })

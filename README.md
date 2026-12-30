@@ -14,12 +14,15 @@ Agendamento online para salões, clínicas e estúdios.
 
 ![Agenda do dia, com uma coluna e uma cor por profissional](docs/img/agenda.png)
 
+![Painel do dono: faturado, recuperado pela lista de espera e perdido em faltas no mês](docs/img/painel.png)
+
 > Projeto de portfólio, com dados fictícios.
 
 ## Destaques
 
 - **Nunca marca em dobro.** Quem garante é o PostgreSQL, com uma restrição de exclusão, e não só um `if` na aplicação. Um teste solta 8 requisições juntas para o mesmo horário, 10 vezes: sempre uma recebe 201 e sete recebem 409.
 - **O horário que vaga volta para a agenda.** Alguém cancelou? Quem estava na lista de espera daquele dia recebe um e-mail com o link, e o primeiro a marcar fica com o horário.
+- **O dono vê o resultado em dinheiro.** O painel mostra, mês a mês, o que entrou, o que se perdeu em faltas e o que a lista de espera recuperou.
 - **Nenhum aviso se perde.** O e-mail entra na fila na mesma transação do agendamento. Com o servidor de e-mail fora do ar, a marcação funciona e o aviso sai depois.
 - **O teste prova o que diz.** Retirando a restrição do banco, o teste da disputa falha nas 10 repetições.
 - **Isolamento entre empresas.** Todas dividem o mesmo banco. Uma suíte tenta ler e alterar dados de uma empresa com o token de outra: id alheio responde 404, como se não existisse, e as listas só trazem o que é da própria empresa.
@@ -35,7 +38,8 @@ Agendamento online para salões, clínicas e estúdios.
 - [ ] Telas de cadastro: serviços, equipe, expediente e clientes
 - [ ] Suíte completa de isolamento e log de auditoria
 - [x] E-mails, lembretes e lista de espera, para preencher o horário que vagou
-- [ ] Painel do dono e demonstração online
+- [x] Painel do dono: faturado, faltas, cancelamentos e horários recuperados
+- [ ] Demonstração online
 
 ## Stack
 
@@ -148,6 +152,7 @@ Agendamentos (fase 3B). Os quatro papéis usam as mesmas rotas, e cada um alcan�
 | `POST /espera` | Cliente | Entra na lista de espera (`profissionalId`, `servicoId` e `dia`) |
 | `GET /espera` | Cliente | Lista as próprias esperas, de hoje em diante |
 | `DELETE /espera/{id}` | Cliente | Sai da lista |
+| `GET /painel?de=2026-12-01&ate=2026-12-31` | Admin | Números do período, no total e por profissional |
 
 Um passeio completo pela API:
 
@@ -250,6 +255,16 @@ curl -s -X POST localhost:8081/agendamentos -H "Authorization: Bearer $TOKEN" -H
 - **O que abre vaga:** cancelar e remarcar. Apagar um bloqueio ou ampliar o expediente ainda não avisa ninguém.
 - **Sai da lista** quem marca o que esperava. Se tinha sido avisado de uma vaga, o agendamento fica com `da_espera`: é o horário recuperado.
 
+### O que cada número do painel conta
+
+- **Faturado:** a soma dos atendimentos concluídos, com o preço combinado na marcação.
+- **Perdido em faltas:** a soma dos que viraram falta. A porcentagem compara as faltas com concluídos mais faltas.
+- **Recuperado:** horários marcados por quem recebeu o aviso de vaga, menos os que depois foram cancelados ou viraram falta. O concluído também está no faturado, então os dois não se somam.
+- **Ainda por vir:** agendados que não terminaram.
+- **Sem baixa:** já passaram e ninguém marcou como concluído ou falta. A tela avisa, porque eles ficam fora das outras contas.
+
+O dia é sempre o da empresa, e o que vale é o início do atendimento.
+
 ### Como o e-mail sai
 
 1. O texto entra na tabela `notificacao` na mesma transação do agendamento. Se um não vale, o outro também não.
@@ -317,6 +332,7 @@ A primeira tabela já está valendo e é conferida por testes (`SegurancaConfigT
 | Cancelar ou remarcar | Sim | Na própria agenda | Sim | Só os seus, até 2 horas antes |
 | Concluir ou marcar falta | Sim | Na própria agenda | Sim | Não |
 | Entrar na lista de espera | Não | Não | Não | Só para si |
+| Ver o painel | Sim | Não | Não | Não |
 | Criar a própria conta | Rota pública (`POST /auth/cadastro`) | | | |
 
 O profissional não vê fichas de clientes (telefone e e-mail são dado pessoal). Ele vê só o nome, na própria agenda e na busca para marcar um horário.
@@ -325,7 +341,6 @@ Ainda não existe, mantido como proposta:
 
 | Ação | Admin da empresa | Profissional | Recepção | Cliente |
 | --- | --- | --- | --- | --- |
-| Ver relatórios | Sim | Não | Não | Não |
 | Ver o log de auditoria | Sim | Não | Não | Não |
 
 ## Modelo de dados
@@ -465,6 +480,7 @@ erDiagram
 | Cancelamento pelo cliente | Mínimo de 2 horas de antecedência; admin e recepção cancelam a qualquer hora | Dá tempo de oferecer o horário a outra pessoa |
 | E-mail | Fila no próprio PostgreSQL, gravada com o agendamento | Enviar dentro da requisição prenderia a marcação ao servidor de e-mail. Uma fila separada seria mais um serviço para operar |
 | Lista de espera | Avisa todos e não reserva a vaga | Reservar por alguns minutos deixaria o horário parado se a pessoa não visse o e-mail |
+| Painel | Uma consulta SQL com `count(*) FILTER`, por `JdbcClient` | O banco soma; a aplicação não carrega os agendamentos do mês para a memória |
 | Fora do escopo | Redis, WebSocket e microsserviços | Nenhum problema do projeto pede isso |
 
 ### Decisões da interface
@@ -485,7 +501,7 @@ erDiagram
 ├── .env.example           modelo das variáveis (o .env não vai pro Git)
 ├── web/                   interface em React (telas em src/paginas, dados de demonstração em scripts/)
 └── src/
-    ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, servico, profissional, agenda, cliente, agendamento, notificacao, config, shared
+    ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, servico, profissional, agenda, cliente, agendamento, notificacao, painel, config, shared
     ├── main/resources/    application.yml e migrações Flyway (db/migration)
     └── test/              testes (integração em integracao/)
 ```

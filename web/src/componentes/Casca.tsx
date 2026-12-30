@@ -26,7 +26,10 @@ export function Casca({ children }: { children: ReactNode }) {
               <NavLink to="/marcar">Marcar horário</NavLink>
             </>
           ) : (
-            <NavLink to="/agenda">Agenda</NavLink>
+            <>
+              <NavLink to="/agenda">Agenda</NavLink>
+              {eu.papel === 'ADMIN' && <NavLink to="/painel">Painel</NavLink>}
+            </>
           )}
         </nav>
         <div className="topo-pessoa">
