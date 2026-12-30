@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { mensagemDe } from '../api'
+import { Experimentar } from '../componentes/Experimentar'
 import { Porta } from '../componentes/Porta'
 import { useSessao } from '../sessao'
 
 export function Entrar() {
   const { entrar } = useSessao()
+  const demonstracao = import.meta.env.VITE_DEMONSTRACAO === 'true'
+  const Titulo = demonstracao ? 'h2' : 'h1'
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
 
@@ -24,7 +27,8 @@ export function Entrar() {
 
   return (
     <Porta>
-      <h1>Entrar na agenda</h1>
+      {demonstracao && <Experimentar />}
+      <Titulo>Entrar na agenda</Titulo>
       <form onSubmit={enviar}>
         <div className="campo">
           <label htmlFor="empresa">Código da empresa</label>

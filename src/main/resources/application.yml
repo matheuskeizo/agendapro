@@ -48,6 +48,9 @@ agendapro:
     # a base dos links nos e-mails
     endereco-do-site: ${SITE_URL:http://localhost:5173}
     antecedencia-do-lembrete: 24h
+  demonstracao:
+    # cria um salão fictício por visita. Só para a demonstração pública
+    ativa: ${DEMONSTRACAO:false}
 
 management:
   health:

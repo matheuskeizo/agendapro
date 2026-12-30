@@ -95,6 +95,12 @@ Os e-mails caem no Mailpit, uma caixa de entrada falsa: <http://localhost:8026>.
 
 As portas padrão (5433, 8081, 8026 e 1026) são diferentes das do FinTrack de propósito, para os dois projetos rodarem juntos.
 
+## Demonstração pública
+
+Com `DEMONSTRACAO=true` na API e `VITE_DEMONSTRACAO=true` nas telas, a entrada ganha o botão **Experimentar sem cadastro**. Cada visitante recebe um salão fictício só dele, com datas em volta de hoje, e alterna entre dono, recepção, profissional e cliente. Assim ninguém estraga a demonstração do outro. Desligada, que é o padrão, a rota `POST /demonstracao` responde 404.
+
+O passo a passo para publicar está em [docs/publicar.md](docs/publicar.md).
+
 ## Testes
 
 ```bash
@@ -294,7 +300,7 @@ Limite conhecido: se a aplicação cair entre enviar e gravar que enviou, aquele
 
 - **A sessão cai na hora.** A cada requisição, a API confere no banco se o usuário está ativo e se a versão do token é a atual. Tirar o acesso ou trocar a senha soma 1 à versão, e os tokens antigos param de valer. Reativar a pessoa não os traz de volta.
 - **Trocar a senha** pede a senha atual, para um computador esquecido aberto não bastar para tomar a conta.
-- **Limite de tentativas:** 10 erros na mesma conta (empresa + e-mail) pedem uma espera de até 15 minutos, com 429 `MUITAS_TENTATIVAS` e o cabeçalho `Retry-After`. Vale igual para conta que não existe, senão o limite revelaria quais existem. Há também um teto por endereço de rede: 100 logins, 20 cadastros de cliente e 20 de empresa. A contagem fica no PostgreSQL e sobe antes de conferir a senha, então chutes simultâneos não escapam.
+- **Limite de tentativas:** 10 erros na mesma conta (empresa + e-mail) pedem uma espera de até 15 minutos, com 429 `MUITAS_TENTATIVAS` e o cabeçalho `Retry-After`. Vale igual para conta que não existe, senão o limite revelaria quais existem. Há também um teto por endereço de rede: 100 logins, 20 cadastros de cliente, 20 de empresa e 30 salões de demonstração. A contagem fica no PostgreSQL e sobe antes de conferir a senha, então chutes simultâneos não escapam.
 
 Limitações conhecidas: quem souber o código da empresa e o e-mail de alguém consegue travar o login dessa pessoa por até 15 minutos (quem já está logado continua). Não há "esqueci a senha". Atrás de um proxy, o endereço de rede só é o verdadeiro se o proxy mandar `X-Forwarded-For` a partir da rede interna.
 
@@ -523,9 +529,11 @@ erDiagram
 .
 ├── docker-compose.yml     PostgreSQL e Mailpit
 ├── .env.example           modelo das variáveis (o .env não vai pro Git)
+├── Dockerfile             imagem da API
+├── render.yaml            publicação no Render
 ├── web/                   interface em React (telas em src/paginas, dados de demonstração em scripts/)
 └── src/
-    ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, servico, profissional, agenda, cliente, agendamento, notificacao, painel, auditoria, config, shared
+    ├── main/java/         código da API (com.matheus.agendapro): auth, empresa, usuario, servico, profissional, agenda, cliente, agendamento, notificacao, painel, auditoria, demonstracao, config, shared
     ├── main/resources/    application.yml e migrações Flyway (db/migration)
     └── test/              testes (integração em integracao/)
 ```

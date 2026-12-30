@@ -132,15 +132,25 @@ export class ErroDaApi extends Error {
 
 // sessionStorage: sobrevive ao recarregar e some ao fechar a aba. O token vale no máximo 1 hora.
 const CHAVE = 'agendapro.token'
+const CHAVE_DA_DEMONSTRACAO = 'agendapro.demonstracao'
 let aoExpirar = () => {}
 
 export const guardaDoToken = {
   ler: () => sessionStorage.getItem(CHAVE),
   gravar: (token: string) => sessionStorage.setItem(CHAVE, token),
-  apagar: () => sessionStorage.removeItem(CHAVE),
+  apagar: () => {
+    sessionStorage.removeItem(CHAVE)
+    sessionStorage.removeItem(CHAVE_DA_DEMONSTRACAO)
+  },
   quandoExpirar: (acao: () => void) => {
     aoExpirar = acao
   },
+}
+
+/** Na demonstração, o visitante tem um token por papel. Fora dela, ler() devolve null. */
+export const acessosDaDemonstracao = {
+  ler: (): Record<Papel, string> | null => JSON.parse(sessionStorage.getItem(CHAVE_DA_DEMONSTRACAO) ?? 'null'),
+  gravar: (acessos: Record<Papel, string>) => sessionStorage.setItem(CHAVE_DA_DEMONSTRACAO, JSON.stringify(acessos)),
 }
 
 async function pedir<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {

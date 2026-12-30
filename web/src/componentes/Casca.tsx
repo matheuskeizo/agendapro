@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
-import type { Papel } from '../api'
+import { acessosDaDemonstracao, type Papel } from '../api'
 import { useEu, useSessao } from '../sessao'
 
 const NOME_DO_PAPEL: Record<Papel, string> = {
@@ -12,11 +12,22 @@ const NOME_DO_PAPEL: Record<Papel, string> = {
 
 export function Casca({ children }: { children: ReactNode }) {
   const eu = useEu()
-  const { sair } = useSessao()
+  const { sair, verComo } = useSessao()
 
   return (
     <>
       <a className="pular" href="#conteudo">Pular para o conteúdo</a>
+      {acessosDaDemonstracao.ler() && (
+        <div className="faixa-demonstracao">
+          <span>Demonstração com dados fictícios. Este salão é só seu: pode mexer à vontade.</span>
+          <label>
+            Ver como{' '}
+            <select value={eu.papel} onChange={(e) => void verComo(e.target.value as Papel)}>
+              {Object.entries(NOME_DO_PAPEL).map(([papel, nome]) => <option key={papel} value={papel}>{nome}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
       <header className="topo">
         <strong className="topo-empresa">{eu.empresa.nome}</strong>
         <nav aria-label="Principal">

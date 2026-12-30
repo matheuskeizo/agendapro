@@ -176,6 +176,12 @@ class SegurancaIT extends IntegracaoBase {
                 .andExpect(status().isCreated());
     }
 
+    @Test
+    void aDemonstracaoSoExisteQuandoLigada() throws Exception {
+        mvc.perform(post("/demonstracao")).andExpect(status().isNotFound());
+        assertThat(contar("SELECT count(*) FROM empresa")).isZero();
+    }
+
     private ResultActions ver(String rota, String token) throws Exception {
         return mvc.perform(get(rota).header(HttpHeaders.AUTHORIZATION, bearer(token)));
     }

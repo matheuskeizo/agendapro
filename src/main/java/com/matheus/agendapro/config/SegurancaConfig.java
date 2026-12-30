@@ -35,7 +35,8 @@ public class SegurancaConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(regras -> regras
-                        .requestMatchers(HttpMethod.POST, "/empresas", "/auth/login", "/auth/cadastro").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/empresas", "/auth/login", "/auth/cadastro", "/demonstracao")
+                        .permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info")
                         .permitAll()
                         // as regras por papel ficam aqui, no filtro, e não em anotações nos controllers

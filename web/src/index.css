@@ -100,6 +100,10 @@ input[type='checkbox'] { width: 1.15rem; height: 1.15rem; margin: 0; accent-colo
 .topo .botao-texto { color: #fff; }
 .topo :focus-visible { outline-color: #fff; }
 
+.faixa-demonstracao { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 1rem; padding: 0.5rem 1.5rem; background: #ffe9a8; color: #1e1a3a; }
+.faixa-demonstracao select { width: auto; padding: 0.25rem 0.5rem; }
+.experimentar { display: grid; gap: 0.75rem; justify-items: start; padding-bottom: 1.5rem; border-bottom: 1px solid var(--linha); }
+
 /* agenda */
 .agenda { display: grid; gap: 1rem; padding: 1.5rem; }
 .agenda > * { min-width: 0; }

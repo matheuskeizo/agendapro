@@ -36,3 +36,16 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  imagem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t agendapro .
+      # a JVM recusa o cache de inicialização se a memória não bater, então testa com a do plano gratuito.
+      # Sem banco a aplicação para logo depois; basta ela ter começado
+      - run: |
+          docker run --rm --memory=512m agendapro > saida.txt 2>&1 || true
+          cat saida.txt
+          grep -q "Starting AgendaproApplication" saida.txt

@@ -1,10 +1,12 @@
 import { createContext, use, useEffect, useState, type ReactNode } from 'react'
-import { api, guardaDoToken, type Eu } from './api'
+import { acessosDaDemonstracao, api, guardaDoToken, type Eu, type Papel } from './api'
 
 interface Sessao {
   /** undefined enquanto confere o token guardado; null sem login. */
   eu: Eu | null | undefined
   entrar: (codigoEmpresa: string, email: string, senha: string) => Promise<void>
+  experimentar: () => Promise<void>
+  verComo: (papel: Papel) => Promise<void>
   sair: () => void
 }
 
@@ -29,7 +31,23 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
     setEu(await api.buscar<Eu>('/me'))
   }
 
-  return <Contexto value={{ eu, entrar, sair }}>{children}</Contexto>
+  async function experimentar() {
+    const { acessos } = await api.enviar<{ acessos: Record<Papel, string> }>('/demonstracao')
+    acessosDaDemonstracao.gravar(acessos)
+    guardaDoToken.gravar(acessos.ADMIN)
+    setEu(await api.buscar<Eu>('/me'))
+  }
+
+  async function verComo(papel: Papel) {
+    const acessos = acessosDaDemonstracao.ler()
+    if (!acessos) return
+    guardaDoToken.gravar(acessos[papel])
+    // fecha a tela aberta: ela ainda mostra o que o papel anterior podia ver
+    setEu(undefined)
+    await api.buscar<Eu>('/me').then(setEu, sair)
+  }
+
+  return <Contexto value={{ eu, entrar, experimentar, verComo, sair }}>{children}</Contexto>
 }
 
 // oxlint-disable-next-line react/only-export-components

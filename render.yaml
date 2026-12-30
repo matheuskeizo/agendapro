@@ -1,0 +1,48 @@
+# A demonstração no Render: a API em container e as telas como arquivos estáticos. O banco fica no Neon.
+# Passo a passo em docs/publicar.md
+services:
+  - type: web
+    name: agendapro-api
+    runtime: docker
+    plan: free
+    region: virginia
+    autoDeployTrigger: checksPass
+    healthCheckPath: /actuator/health
+    buildFilter:
+      paths: [src/main/**, pom.xml, Dockerfile]
+    envVars:
+      - key: APP_PORT
+        value: 10000
+      - key: DEMONSTRACAO
+        value: "true"
+      # a demonstração é aberta a qualquer pessoa, então não manda e-mail para ninguém
+      - key: AGENDAPRO_NOTIFICACOES_TAREFASATIVAS
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true
+      # o Render pergunta estes três na criação
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+
+  - type: web
+    name: agendapro
+    runtime: static
+    rootDir: web
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_DEMONSTRACAO
+        value: "true"
+    routes:
+      # o navegador fala só com o endereço das telas, então a API não precisa liberar CORS
+      - type: rewrite
+        source: /api/*
+        destination: https://agendapro-api.onrender.com/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
