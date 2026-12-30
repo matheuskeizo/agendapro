@@ -28,7 +28,15 @@ export function Casca({ children }: { children: ReactNode }) {
           ) : (
             <>
               <NavLink to="/agenda">Agenda</NavLink>
-              {eu.papel === 'ADMIN' && <NavLink to="/painel">Painel</NavLink>}
+              {eu.papel === 'PROFISSIONAL' && <NavLink to="/meu-expediente">Meu expediente</NavLink>}
+              {eu.papel !== 'PROFISSIONAL' && <NavLink to="/clientes">Clientes</NavLink>}
+              {eu.papel === 'ADMIN' && (
+                <>
+                  <NavLink to="/servicos">Serviços</NavLink>
+                  <NavLink to="/equipe">Equipe</NavLink>
+                  <NavLink to="/painel">Painel</NavLink>
+                </>
+              )}
             </>
           )}
         </nav>

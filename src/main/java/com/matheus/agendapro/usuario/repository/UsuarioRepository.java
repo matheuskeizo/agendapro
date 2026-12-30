@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import com.matheus.agendapro.usuario.model.Papel;
 import com.matheus.agendapro.usuario.model.Usuario;
 
 /**
@@ -21,4 +22,6 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     boolean existsByEmpresaIdAndEmail(Long empresaId, String email);
 
     Page<Usuario> findByEmpresaId(Long empresaId, Pageable pageable);
+
+    Page<Usuario> findByEmpresaIdAndPapel(Long empresaId, Papel papel, Pageable pageable);
 }

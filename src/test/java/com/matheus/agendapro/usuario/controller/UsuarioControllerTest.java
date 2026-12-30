@@ -72,7 +72,7 @@ class UsuarioControllerTest {
     @Test
     void deveListarObrigatoriamenteNaEmpresaDoTokenComPaginacaoPadrao() throws Exception {
         when(sessao.usuario()).thenReturn(new UsuarioLogado(1L, 3L, Papel.ADMIN));
-        when(service.listar(3L, 0, 20)).thenReturn(new PaginaResponse<>(
+        when(service.listar(3L, null, 0, 20)).thenReturn(new PaginaResponse<>(
                 List.of(new UsuarioResponse(1L, "Ana Souza", "ana@email.com", Papel.ADMIN, true, AGORA)), 0, 20, 1, 1));
 
         mockMvc.perform(get("/usuarios"))
@@ -85,20 +85,20 @@ class UsuarioControllerTest {
     @Test
     void devePassarPaginaETamanhoDaQueryString() throws Exception {
         when(sessao.usuario()).thenReturn(new UsuarioLogado(1L, 3L, Papel.ADMIN));
-        when(service.listar(3L, 2, 5)).thenReturn(new PaginaResponse<>(List.of(), 2, 5, 11, 3));
+        when(service.listar(3L, null, 2, 5)).thenReturn(new PaginaResponse<>(List.of(), 2, 5, 11, 3));
 
         mockMvc.perform(get("/usuarios").param("pagina", "2").param("tamanho", "5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pagina").value(2))
                 .andExpect(jsonPath("$.tamanho").value(5));
 
-        verify(service).listar(3L, 2, 5);
+        verify(service).listar(3L, null, 2, 5);
     }
 
     @Test
     void deveRetornar400QuandoAPaginacaoEInvalida() throws Exception {
         when(sessao.usuario()).thenReturn(new UsuarioLogado(1L, 3L, Papel.ADMIN));
-        when(service.listar(3L, 0, 500)).thenThrow(new ParametroInvalidoException("tamanho fora do limite"));
+        when(service.listar(3L, null, 0, 500)).thenThrow(new ParametroInvalidoException("tamanho fora do limite"));
 
         mockMvc.perform(get("/usuarios").param("tamanho", "500"))
                 .andExpect(status().isBadRequest())

@@ -1,53 +1,8 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { App } from './App'
+import { expect, test, vi } from 'vitest'
 import { guardaDoToken, type Papel } from './api'
-import { ProvedorDeSessao } from './sessao'
-
-const SERVICO = { id: 5, nome: 'Corte', duracaoMinutos: 30, preco: 40 }
-const BIA = { id: 10, nome: 'Bia Lima', usuarioId: 22, servicoIds: [5] }
-
-type Resposta = { status?: number; corpo: unknown }
-let rotas: Record<string, () => Resposta>
-
-const pagina = (conteudo: unknown[]) => ({ corpo: { conteudo, totalPaginas: 1 } })
-
-/** Um servidor falso: responde pela rota, sem a query. */
-beforeEach(() => {
-  sessionStorage.clear()
-  // o jsdom não abre <dialog>
-  HTMLDialogElement.prototype.showModal = function () { this.open = true }
-  HTMLDialogElement.prototype.close = function () { this.open = false }
-  rotas = {
-    'GET /servicos': () => pagina([SERVICO]),
-    'GET /profissionais': () => pagina([BIA]),
-    'GET /profissionais/10/horarios': () => pagina([]),
-    'GET /profissionais/10/bloqueios': () => pagina([]),
-    'GET /agendamentos': () => pagina([]),
-    'GET /espera': () => ({ corpo: [] }),
-  }
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opcoes) => {
-    const chave = `${opcoes?.method ?? 'GET'} ${String(url).replace('/api', '').split('?')[0]}`
-    const { status = 200, corpo } = rotas[chave]?.() ?? { status: 404, corpo: { detail: `sem rota: ${chave}` } }
-    return new Response(status === 204 ? null : JSON.stringify(corpo), { status })
-  })
-})
-afterEach(cleanup)
-
-function abrir(caminho: string, papel?: Papel) {
-  if (papel) {
-    guardaDoToken.gravar('token')
-    rotas['GET /me'] = () => ({
-      corpo: {
-        id: 22, nome: 'Pessoa Teste', email: 'p@email.com', papel,
-        empresa: { id: 3, codigo: 'studio-aurora', nome: 'Studio Aurora', fusoHorario: 'America/Sao_Paulo' },
-      },
-    })
-  }
-  render(<MemoryRouter initialEntries={[caminho]}><ProvedorDeSessao><App /></ProvedorDeSessao></MemoryRouter>)
-}
+import { abrir, rotas } from './servidorFalso'
 
 test('sem login, qualquer tela leva para a entrada', async () => {
   abrir('/agenda')

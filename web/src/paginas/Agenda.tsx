@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react'
+import { Link } from 'react-router'
 import { api, corDoProfissional, NOME_DO_STATUS, type Agendamento, type Bloqueio, type Expediente, type Pagina, type Profissional } from '../api'
 import { DetalheDoAgendamento } from '../componentes/DetalheDoAgendamento'
 import { Janela } from '../componentes/Janela'
@@ -11,7 +12,7 @@ const PIXELS_POR_MINUTO = 1.7
 
 interface Coluna {
   profissional: Profissional
-  cor: number
+  cor: string
   expedientes: Expediente[]
   bloqueios: Bloqueio[]
 }
@@ -71,11 +72,12 @@ export function Agenda() {
       <p className="aviso-feito" role="status">{aviso}</p>
       {agenda.erro && <p className="erro">{agenda.erro} <button type="button" className="botao-texto" onClick={agenda.recarregar}>Tentar de novo</button></p>}
       {agenda.carregando && <p className="aviso-calmo">Carregando a agenda…</p>}
-      {agenda.dados?.colunas.length === 0 && (
+      {agenda.dados?.colunas.length === 0 && eu.papel === 'ADMIN' && <PrimeirosPassos />}
+      {agenda.dados?.colunas.length === 0 && eu.papel !== 'ADMIN' && (
         <p className="aviso-calmo">
           {eu.papel === 'PROFISSIONAL'
             ? 'Seu login ainda não está ligado a uma agenda. Peça à administração para fazer a ligação.'
-            : 'Cadastre um profissional para começar a usar a agenda.'}
+            : 'Ainda não há profissionais cadastrados. Quem cadastra é a administração.'}
         </p>
       )}
       {!!agenda.dados?.colunas.length && (
@@ -92,6 +94,19 @@ export function Agenda() {
         </Janela>
       )}
     </div>
+  )
+}
+
+function PrimeirosPassos() {
+  return (
+    <section className="primeiros-passos" aria-labelledby="primeiros-passos">
+      <h2 id="primeiros-passos">Três passos para abrir a agenda</h2>
+      <ol>
+        <li><Link to="/servicos">Cadastre os serviços</Link>, com a duração e o preço de cada um.</li>
+        <li><Link to="/equipe">Cadastre a equipe</Link> e marque quais serviços cada pessoa faz.</li>
+        <li>Na ficha de cada profissional, defina o expediente. É dele que saem os horários livres.</li>
+      </ol>
+    </section>
   )
 }
 
@@ -124,7 +139,7 @@ function Quadro({ dia, fuso, colunas, agendamentos, aoAbrir }: {
       <div className="quadro-grade" style={{ '--colunas': colunas.length, '--hora': `${60 * PIXELS_POR_MINUTO}px` } as CSSProperties}>
         <div className="quadro-canto" />
         {colunas.map(({ profissional, cor }) => (
-          <h2 key={profissional.id} className={`quadro-nome cor-${cor}`}>{profissional.nome}</h2>
+          <h2 key={profissional.id} className={`quadro-nome ${cor}`}>{profissional.nome}{!profissional.ativo && ' (desativado)'}</h2>
         ))}
 
         <div className="quadro-horas" style={{ height: (fecha - abre) * PIXELS_POR_MINUTO }}>
@@ -133,7 +148,7 @@ function Quadro({ dia, fuso, colunas, agendamentos, aoAbrir }: {
           ))}
         </div>
         {colunas.map(({ profissional, cor, expedientes, bloqueios }) => (
-          <div key={profissional.id} className={`quadro-coluna cor-${cor}`}>
+          <div key={profissional.id} className={`quadro-coluna ${cor}`}>
             {expedientes.map((e) => (
               <div key={e.id} className="expediente" style={posicao(minutosDaHora(e.horaInicio), minutosDaHora(e.horaFim))} />
             ))}
@@ -163,30 +178,31 @@ function Quadro({ dia, fuso, colunas, agendamentos, aoAbrir }: {
 
 /** usuarioId preenchido: é um profissional, que só enxerga a própria coluna. */
 async function carregarDia(dia: string, usuarioId: number | null) {
-  const profissionais = await api.todos<Profissional>('/profissionais?ativo=true')
+  const [profissionais, agendamentos] = await Promise.all([
+    api.todos<Profissional>('/profissionais'),
+    api.todos<Agendamento>(`/agendamentos?de=${dia}&ate=${dia}`),
+  ])
   const visiveis = profissionais
-    // a cor segue a posição na equipe inteira, para o profissional ver a mesma cor que a recepção vê
-    .map((profissional, i) => ({ profissional, cor: corDoProfissional(i) }))
-    .filter(({ profissional }) => usuarioId === null || profissional.usuarioId === usuarioId)
+    .filter((p) => usuarioId === null || p.usuarioId === usuarioId)
+    // quem foi desativado ainda aparece no dia em que tem alguém marcado, para ninguém ser esquecido
+    .filter((p) => p.ativo || agendamentos.some((a) => a.profissionalId === p.id && a.status !== 'CANCELADO'))
   if (visiveis.length === 0) return { colunas: [], agendamentos: [] }
 
   // um dia de folga para cada lado cobre qualquer fuso; o quadro corta o que ficar fora
   const periodo = `de=${somarDias(dia, -1)}T00:00:00Z&ate=${somarDias(dia, 2)}T00:00:00Z`
-  const [agendamentos, colunas] = await Promise.all([
-    api.todos<Agendamento>(`/agendamentos?de=${dia}&ate=${dia}`),
-    Promise.all(visiveis.map(async ({ profissional, cor }): Promise<Coluna> => {
+  const colunas = await Promise.all(visiveis.map(async (profissional): Promise<Coluna> => {
       const [expedientes, bloqueios] = await Promise.all([
         api.todos<Expediente>(`/profissionais/${profissional.id}/horarios`),
         api.buscar<Pagina<Bloqueio>>(`/profissionais/${profissional.id}/bloqueios?${periodo}&tamanho=100`),
       ])
       return {
         profissional,
-        cor,
+        // pela equipe inteira, para o profissional ver a mesma cor que a recepção vê
+        cor: corDoProfissional(profissionais, profissional.id),
         expedientes: expedientes.filter((e) => e.diaDaSemana === diaDaSemana(dia)),
         bloqueios: bloqueios.conteudo,
       }
-    })),
-  ])
+    }))
   return { colunas, agendamentos }
 }
 

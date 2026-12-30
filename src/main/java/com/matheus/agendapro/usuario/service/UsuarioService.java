@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.Set;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,7 +32,7 @@ import com.matheus.agendapro.usuario.repository.UsuarioRepository;
 public class UsuarioService {
 
     // o admin da empresa nasce com ela, e o cliente entra pelo autocadastro (POST /auth/cadastro)
-    private static final Set<Papel> PAPEIS_QUE_O_ADMIN_CRIA = EnumSet.of(Papel.PROFISSIONAL, Papel.RECEPCAO);
+    private static final Set<Papel> PAPEIS_DA_EQUIPE = EnumSet.of(Papel.PROFISSIONAL, Papel.RECEPCAO);
 
     private final UsuarioRepository usuarios;
     private final EmpresaRepository empresas;
@@ -48,7 +49,7 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioResponse cadastrar(Long empresaId, UsuarioRequest request) {
-        if (!PAPEIS_QUE_O_ADMIN_CRIA.contains(request.papel())) {
+        if (!PAPEIS_DA_EQUIPE.contains(request.papel())) {
             throw new ParametroInvalidoException("Esta rota cria apenas usuários com papel PROFISSIONAL ou RECEPCAO.");
         }
         Senhas.validarTamanho(request.senha());
@@ -72,9 +73,24 @@ public class UsuarioService {
     }
 
     @Transactional(readOnly = true)
-    public PaginaResponse<UsuarioResponse> listar(Long empresaId, int pagina, int tamanho) {
+    public PaginaResponse<UsuarioResponse> listar(Long empresaId, Papel papel, int pagina, int tamanho) {
         PageRequest pedido = Paginacao.solicitar(pagina, tamanho, Sort.by("nome", "id"));
-        return PaginaResponse.de(usuarios.findByEmpresaId(empresaId, pedido).map(UsuarioResponse::de));
+        Page<Usuario> resultado = papel == null
+                ? usuarios.findByEmpresaId(empresaId, pedido)
+                : usuarios.findByEmpresaIdAndPapel(empresaId, papel, pedido);
+        return PaginaResponse.de(resultado.map(UsuarioResponse::de));
+    }
+
+    /** Só para a equipe: o admin não se tranca para fora, e o login do cliente segue a ficha dele. */
+    @Transactional
+    public UsuarioResponse definirAcesso(Long empresaId, Long id, boolean ativo) {
+        Usuario usuario = usuarios.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(UsuarioNaoEncontradoException::new);
+        if (!PAPEIS_DA_EQUIPE.contains(usuario.getPapel())) {
+            throw new ParametroInvalidoException("Esta rota muda só o acesso de quem é PROFISSIONAL ou RECEPCAO.");
+        }
+        usuario.definirAtivo(ativo);
+        return UsuarioResponse.de(usuario);
     }
 
     @Transactional(readOnly = true)

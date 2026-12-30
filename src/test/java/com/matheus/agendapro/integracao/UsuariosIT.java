@@ -196,6 +196,72 @@ class UsuariosIT extends IntegracaoBase {
                 .isZero();
     }
 
+    @Test
+    void deveFiltrarPorPapelSemMisturarOsClientes() throws Exception {
+        String admin = cadastrarEmpresaEEntrar("studio-aurora", "ana@email.com");
+        cadastrarUsuario(admin, "Bia", "bia@email.com", "PROFISSIONAL");
+        cadastrarUsuario(admin, "Caio", "caio@email.com", "RECEPCAO");
+        autocadastrarCliente("studio-aurora", "Joana", "11987654321", "joana@email.com");
+
+        mvc.perform(get("/usuarios").param("papel", "RECEPCAO").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.conteudo[0].email").value("caio@email.com"));
+        mvc.perform(get("/usuarios").param("papel", "GERENTE").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void quemSaiuDaEquipeDeixaDeEntrarEPodeVoltar() throws Exception {
+        String admin = cadastrarEmpresaEEntrar("studio-aurora", "ana@email.com");
+        Long caio = cadastrarUsuario(admin, "Caio", "caio@email.com", "RECEPCAO");
+        String login = """
+                {"codigoEmpresa":"studio-aurora","email":"caio@email.com","senha":"%s"}
+                """.formatted(SENHA_PADRAO);
+
+        mvc.perform(post("/usuarios/" + caio + "/desativar").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ativo").value(false));
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("CREDENCIAIS_INVALIDAS"));
+
+        mvc.perform(post("/usuarios/" + caio + "/ativar").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ativo").value(true));
+        entrar("studio-aurora", "caio@email.com", SENHA_PADRAO);
+    }
+
+    @Test
+    void naoDeveDesativarOAdminNemOLoginDoClientePorEstaRota() throws Exception {
+        String admin = cadastrarEmpresaEEntrar("studio-aurora", "ana@email.com");
+        autocadastrarCliente("studio-aurora", "Joana", "11987654321", "joana@email.com");
+
+        for (String email : new String[] {"ana@email.com", "joana@email.com"}) {
+            Long id = jdbc.queryForObject("SELECT id FROM usuario WHERE email = ?", Long.class, email);
+            mvc.perform(post("/usuarios/" + id + "/desativar").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.codigo").value("PARAMETRO_INVALIDO"));
+        }
+        assertThat(contar("SELECT count(*) FROM usuario WHERE NOT ativo")).isZero();
+    }
+
+    @Test
+    void soOAdminDaPropriaEmpresaMexeNoAcesso() throws Exception {
+        String adminAurora = cadastrarEmpresaEEntrar("studio-aurora", "ana@email.com");
+        String adminLuna = cadastrarEmpresaEEntrar("studio-luna", "lia@email.com");
+        Long bia = cadastrarUsuario(adminAurora, "Bia", "bia@email.com", "PROFISSIONAL");
+        cadastrarUsuario(adminAurora, "Caio", "caio@email.com", "RECEPCAO");
+        String recepcao = entrar("studio-aurora", "caio@email.com", SENHA_PADRAO);
+
+        mvc.perform(post("/usuarios/" + bia + "/desativar").header(HttpHeaders.AUTHORIZATION, bearer(adminLuna)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("USUARIO_NAO_ENCONTRADO"));
+        mvc.perform(post("/usuarios/" + bia + "/desativar").header(HttpHeaders.AUTHORIZATION, bearer(recepcao)))
+                .andExpect(status().isForbidden());
+        assertThat(contar("SELECT count(*) FROM usuario WHERE NOT ativo")).isZero();
+    }
+
     private static String usuario(String nome, String email, String papel) {
         return """
                 {"nome":"%s","email":"%s","senha":"%s","papel":"%s"}

@@ -12,10 +12,11 @@ export function Painel() {
       api.buscar<DadosDoPainel>(`/painel?de=${mes.de}&ate=${mes.ate}`),
       api.todos<Profissional>('/profissionais?ativo=true'),
     ])
-    return { ...dados, cores: new Map(ativos.map((p, i) => [p.id, corDoProfissional(i)])) }
+    return { ...dados, ativos }
   })
   const total = painel.dados?.total
   const equipe = painel.dados?.profissionais ?? []
+  const ativos = painel.dados?.ativos ?? []
 
   return (
     <div className="painel">
@@ -60,7 +61,7 @@ export function Painel() {
                   <tr key={id}>
                     <th scope="row">{nome}</th>
                     <td className="painel-faturado">
-                      <span className={`painel-trilho cor-${painel.dados?.cores.get(id)}`} aria-hidden="true">
+                      <span className={`painel-trilho ${corDoProfissional(ativos, id)}`} aria-hidden="true">
                         <i style={{ width: `${parte(numeros.faturado, equipe)}%` } as CSSProperties} />
                       </span>
                       {dinheiro(numeros.faturado)}

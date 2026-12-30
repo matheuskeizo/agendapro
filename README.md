@@ -16,6 +16,8 @@ Agendamento online para salões, clínicas e estúdios.
 
 ![Painel do dono: faturado, recuperado pela lista de espera e perdido em faltas no mês](docs/img/painel.png)
 
+![Expediente da semana na ficha do profissional](docs/img/expediente.png)
+
 > Projeto de portfólio, com dados fictícios.
 
 ## Destaques
@@ -26,6 +28,7 @@ Agendamento online para salões, clínicas e estúdios.
 - **Nenhum aviso se perde.** O e-mail entra na fila na mesma transação do agendamento. Com o servidor de e-mail fora do ar, a marcação funciona e o aviso sai depois.
 - **O teste prova o que diz.** Retirando a restrição do banco, o teste da disputa falha nas 10 repetições.
 - **Isolamento entre empresas.** Todas dividem o mesmo banco. Uma suíte tenta ler e alterar dados de uma empresa com o token de outra: id alheio responde 404, como se não existisse, e as listas só trazem o que é da própria empresa.
+- **Do zero à primeira marcação pela tela.** Criar a empresa, cadastrar serviços e equipe, definir o expediente e marcar, sem chamar a API na mão.
 - **Quatro papéis.** Admin, profissional, recepção e cliente, com cada permissão conferida por teste.
 
 ## Andamento
@@ -35,7 +38,7 @@ Agendamento online para salões, clínicas e estúdios.
 - [x] Clientes, com autocadastro
 - [x] Agendamento sem conflito e CI
 - [x] Interface em React: entrada, agenda do dia, marcar, remarcar e cancelar
-- [ ] Telas de cadastro: serviços, equipe, expediente e clientes
+- [x] Telas de cadastro: empresa, serviços, equipe, expediente, folgas e clientes
 - [ ] Suíte completa de isolamento e log de auditoria
 - [x] E-mails, lembretes e lista de espera, para preencher o horário que vagou
 - [x] Painel do dono: faturado, faltas, cancelamentos e horários recuperados
@@ -108,7 +111,8 @@ Fase 1:
 | `POST /auth/login` | Qualquer pessoa | Troca código da empresa, e-mail e senha por um token |
 | `GET /me` | Qualquer usuário logado | Mostra quem é você e a sua empresa |
 | `POST /usuarios` | Admin | Cadastra um profissional ou alguém da recepção na própria empresa |
-| `GET /usuarios` | Admin | Lista os usuários da própria empresa (`?pagina=0&tamanho=20`, máximo 100) |
+| `GET /usuarios` | Admin | Lista os usuários da própria empresa (`?papel=RECEPCAO` opcional, `?pagina=0&tamanho=20`, máximo 100) |
+| `POST /usuarios/{id}/desativar`, `/ativar` | Admin | Tira ou devolve o acesso de um profissional ou da recepção |
 
 Fase 2 (cadastros). Em toda rota que tem `{profissionalId}`, um profissional de outra empresa responde 404, igual a um id que não existe.
 
@@ -282,7 +286,7 @@ Limite conhecido: se a aplicação cair entre enviar e gravar que enviou, aquele
 - Empresa inexistente, e-mail inexistente, senha errada e usuário inativo recebem a mesma resposta (401 `CREDENCIAIS_INVALIDAS`), e todos gastam o mesmo tempo de BCrypt. Quem tenta não descobre quais empresas e e-mails existem.
 - As regras por papel e rota ficam no filtro de segurança (`SegurancaConfig`), num lugar só. O que depende do dado (o profissional só mexe na própria agenda) fica no service, em `AcessoAoProfissional`.
 
-Limitações conhecidas: o token vale até expirar (não há refresh nem revogação, e desativar um cliente não derruba o token que ele já tem), e ainda não existe rota para desativar um usuário da equipe.
+Limitações conhecidas: o token vale até expirar (não há refresh nem revogação, e desativar um cliente ou alguém da equipe não derruba o token que a pessoa já tem), e ainda não dá para trocar a senha.
 
 ### Erros
 
@@ -292,11 +296,11 @@ Todo erro vem como `application/problem+json`, com um `codigo` estável para o f
 | --- | --- | --- |
 | 400 | `DADOS_INVALIDOS` | Campos faltando ou fora do formato (a lista vem em `erros`) |
 | 400 | `CORPO_INVALIDO` | Corpo ausente, JSON quebrado ou valor de formato inválido |
-| 400 | `PARAMETRO_INVALIDO` | Parâmetro obrigatório ausente, horário que já passou ou fora do expediente, serviço que o profissional não executa, cadastro desativado, paginação fora do limite, id ou filtro com tipo errado, fuso horário inexistente, papel que a rota não cria, usuário ou serviço que não existe na empresa, início depois do fim, telefone fora do padrão, e-mail de cliente com login alterado pela ficha |
+| 400 | `PARAMETRO_INVALIDO` | Parâmetro obrigatório ausente, horário que já passou ou fora do expediente, serviço que o profissional não executa, cadastro desativado, paginação fora do limite, id ou filtro com tipo errado, fuso horário inexistente, papel que a rota não cria nem desativa, usuário ou serviço que não existe na empresa, início depois do fim, telefone fora do padrão, e-mail de cliente com login alterado pela ficha |
 | 401 | `CREDENCIAIS_INVALIDAS` | Login recusado |
 | 401 | `NAO_AUTENTICADO` | Token ausente, inválido ou expirado |
 | 403 | `ACESSO_NEGADO` | Token válido, mas o papel não pode usar a rota |
-| 404 | `USUARIO_NAO_ENCONTRADO` | O usuário do token não existe mais |
+| 404 | `USUARIO_NAO_ENCONTRADO` | O usuário do token não existe mais, ou não há usuário com esse id na sua empresa |
 | 404 | `SERVICO_NAO_ENCONTRADO`, `PROFISSIONAL_NAO_ENCONTRADO`, `HORARIO_NAO_ENCONTRADO`, `BLOQUEIO_NAO_ENCONTRADO`, `CLIENTE_NAO_ENCONTRADO`, `AGENDAMENTO_NAO_ENCONTRADO`, `ESPERA_NAO_ENCONTRADA` | Não existe com esse id na sua empresa (inclui os que são de outra empresa) |
 | 404 | `EMPRESA_NAO_ENCONTRADA` | No autocadastro, não existe empresa com o código informado |
 | 409 | `CODIGO_DE_EMPRESA_EM_USO` | Já existe empresa com esse código |
@@ -491,6 +495,8 @@ erDiagram
 | Onde fica o token | `sessionStorage` | Sobrevive ao recarregar e some ao fechar a aba. Um script malicioso na página conseguiria ler, e por isso o token vale só 1 hora |
 | Fuso | Dia e hora sempre os da empresa, nunca os do computador | Quem viaja não pode ver a agenda deslocada |
 | CORS | Não é liberado: no desenvolvimento, o Vite repassa `/api` para a API | Menos uma porta aberta |
+| Profissional desativado | Continua na agenda nos dias em que tem alguém marcado | Se a coluna sumisse, a equipe esqueceria um cliente que vem |
+| Expediente em vários dias | A tela manda um pedido por dia e diz quais entraram e quais já tinham horário | A regra de sobreposição é por dia, e um dia ocupado não deve impedir os outros |
 | Perder a disputa | A tela decide pelo `codigo` do erro, avisa e atualiza a lista | Quem perdeu continua de onde estava |
 
 ## Estrutura

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { diaDaSemana, hojeEm, hora, minutosNoDia, semanaDe, somarDias, mesDe } from './datas'
+import { diaDaSemana, hojeEm, hora, minutosNoDia, semanaDe, somarDias, mesDe, instanteEm, telefone } from './datas'
 
 const SP = 'America/Sao_Paulo'
 
@@ -26,4 +26,18 @@ test('o mês vira o ano e respeita fevereiro', () => {
   expect(mesDe('2026-12-29', 1)).toEqual({ de: '2027-01-01', ate: '2027-01-31' })
   expect(mesDe('2028-01-31', 1)).toEqual({ de: '2028-02-01', ate: '2028-02-29' })
   expect(mesDe('2027-01-10', -1)).toEqual({ de: '2026-12-01', ate: '2026-12-31' })
+})
+
+test('a hora digitada vale no fuso da empresa, inclusive perto da troca de horário', () => {
+  expect(instanteEm('2026-12-20', '09:00', 'America/Sao_Paulo')).toBe('2026-12-20T12:00:00.000Z')
+  expect(instanteEm('2026-12-20', '00:00', 'America/Rio_Branco')).toBe('2026-12-20T05:00:00.000Z')
+  expect(instanteEm('2026-12-20', '08:00', 'Asia/Tokyo')).toBe('2026-12-19T23:00:00.000Z')
+  // em Nova York o relógio adianta às 2h de 8 de março de 2026
+  expect(instanteEm('2026-03-08', '00:00', 'America/New_York')).toBe('2026-03-08T05:00:00.000Z')
+  expect(instanteEm('2026-03-08', '09:00', 'America/New_York')).toBe('2026-03-08T13:00:00.000Z')
+})
+
+test('o telefone aparece com DDD e hífen', () => {
+  expect(telefone('11987654321')).toBe('(11) 98765-4321')
+  expect(telefone('1133334444')).toBe('(11) 3333-4444')
 })

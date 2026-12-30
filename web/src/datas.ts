@@ -57,3 +57,17 @@ export function minutosNoDia(instante: string | Date, dia: string, fuso: string)
 export function dinheiro(valor: number): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor)
 }
+
+/** O instante em que o relógio da empresa marca esse dia e essa hora, no formato que a API recebe. */
+export function instanteEm(dia: string, horario: string, fuso: string): string {
+  let instante = Date.parse(`${dia}T${horario}:00Z`)
+  // a primeira volta acerta o fuso; a segunda corrige se a primeira caiu do outro lado do horário de verão
+  for (let volta = 0; volta < 2; volta++) {
+    instante += (minutosDaHora(horario) - minutosNoDia(new Date(instante), dia, fuso)) * 60_000
+  }
+  return new Date(instante).toISOString()
+}
+
+export function telefone(digitos: string): string {
+  return digitos.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3')
+}

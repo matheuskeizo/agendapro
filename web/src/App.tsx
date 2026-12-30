@@ -3,11 +3,17 @@ import { Navigate, Route, Routes, useLocation } from 'react-router'
 import type { Papel } from './api'
 import { Casca } from './componentes/Casca'
 import { Agenda } from './paginas/Agenda'
+import { Clientes } from './paginas/Clientes'
 import { CriarConta } from './paginas/CriarConta'
+import { CriarEmpresa } from './paginas/CriarEmpresa'
 import { Entrar } from './paginas/Entrar'
+import { Equipe } from './paginas/Equipe'
+import { FichaDoProfissional } from './paginas/FichaDoProfissional'
 import { MarcarHorario } from './paginas/MarcarHorario'
+import { MeuExpediente } from './paginas/MeuExpediente'
 import { MeusHorarios } from './paginas/MeusHorarios'
 import { Painel } from './paginas/Painel'
+import { Servicos } from './paginas/Servicos'
 import { useSessao } from './sessao'
 
 const EQUIPE: Papel[] = ['ADMIN', 'RECEPCAO', 'PROFISSIONAL']
@@ -37,7 +43,13 @@ export function App() {
     <Routes>
       <Route path="/entrar" element={<SemLogin><Entrar /></SemLogin>} />
       <Route path="/criar-conta" element={<SemLogin><CriarConta /></SemLogin>} />
+      <Route path="/criar-empresa" element={<SemLogin><CriarEmpresa /></SemLogin>} />
       <Route path="/agenda" element={<So papeis={EQUIPE}><Agenda /></So>} />
+      <Route path="/clientes" element={<So papeis={['ADMIN', 'RECEPCAO']}><Clientes /></So>} />
+      <Route path="/servicos" element={<So papeis={['ADMIN']}><Servicos /></So>} />
+      <Route path="/equipe" element={<So papeis={['ADMIN']}><Equipe /></So>} />
+      <Route path="/equipe/:id" element={<So papeis={['ADMIN']}><FichaDoProfissional /></So>} />
+      <Route path="/meu-expediente" element={<So papeis={['PROFISSIONAL']}><MeuExpediente /></So>} />
       <Route path="/painel" element={<So papeis={['ADMIN']}><Painel /></So>} />
       <Route path="/meus-horarios" element={<So papeis={['CLIENTE']}><MeusHorarios /></So>} />
       <Route path="/marcar" element={<So papeis={['CLIENTE']}><MarcarHorario /></So>} />

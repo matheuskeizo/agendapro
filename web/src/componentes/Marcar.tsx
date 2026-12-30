@@ -4,6 +4,7 @@ import { dinheiro } from '../datas'
 import { useEu } from '../sessao'
 import { useBusca } from '../useBusca'
 import { EscolherHorario } from './EscolherHorario'
+import { FormCliente } from './FormCliente'
 
 interface Nome {
   id: number
@@ -77,7 +78,7 @@ export function Marcar({ servicoInicial, profissionalInicial, diaInicial, aoMarc
 
   return (
     <div className="marcar">
-      {ehEquipe && <EscolherCliente escolhido={cliente} aoEscolher={setCliente} />}
+      {ehEquipe && <EscolherCliente escolhido={cliente} podeCadastrar={eu.papel !== 'PROFISSIONAL'} aoEscolher={setCliente} />}
 
       <fieldset>
         <legend>Serviço</legend>
@@ -124,8 +125,13 @@ export function Marcar({ servicoInicial, profissionalInicial, diaInicial, aoMarc
   )
 }
 
-function EscolherCliente({ escolhido, aoEscolher }: { escolhido: Nome | null; aoEscolher: (c: Nome | null) => void }) {
+function EscolherCliente({ escolhido, podeCadastrar, aoEscolher }: {
+  escolhido: Nome | null
+  podeCadastrar: boolean
+  aoEscolher: (c: Nome | null) => void
+}) {
   const [texto, setTexto] = useState('')
+  const [cadastrando, setCadastrando] = useState(false)
   const busca = texto.trim()
   const nomes = useBusca(busca.length < 2 ? null : busca, () =>
     api.buscar<Nome[]>(`/clientes/nomes?busca=${encodeURIComponent(busca)}`))
@@ -136,6 +142,12 @@ function EscolherCliente({ escolhido, aoEscolher }: { escolhido: Nome | null; ao
         <span>Cliente: <b>{escolhido.nome}</b></span>
         <button type="button" className="botao-texto" onClick={() => aoEscolher(null)}>Trocar cliente</button>
       </div>
+    )
+  }
+  if (cadastrando) {
+    return (
+      <FormCliente nomeInicial={busca} aoCancelar={() => setCadastrando(false)}
+        aoSalvar={(novo) => { setCadastrando(false); aoEscolher(novo) }} />
     )
   }
   return (
@@ -151,6 +163,9 @@ function EscolherCliente({ escolhido, aoEscolher }: { escolhido: Nome | null; ao
             <li key={c.id}><button type="button" onClick={() => aoEscolher(c)}>{c.nome}</button></li>
           ))}
         </ul>
+      )}
+      {podeCadastrar && nomes.dados && (
+        <button type="button" className="botao-texto" onClick={() => setCadastrando(true)}>Cadastrar cliente novo</button>
       )}
     </div>
   )

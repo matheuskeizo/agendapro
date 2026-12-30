@@ -26,17 +26,38 @@ export interface Servico {
   nome: string
   duracaoMinutos: number
   preco: number
+  ativo: boolean
 }
 
 export interface Profissional {
   id: number
   nome: string
   usuarioId: number | null
+  ativo: boolean
   servicoIds: number[]
 }
 
-/** A cor segue a posição na lista de ativos, igual em todas as telas (classes cor-0 a cor-5). */
-export const corDoProfissional = (posicao: number) => posicao % 6
+export interface Usuario {
+  id: number
+  nome: string
+  email: string
+  ativo: boolean
+}
+
+export interface Cliente {
+  id: number
+  nome: string
+  telefone: string
+  email: string | null
+  usuarioId: number | null
+  ativo: boolean
+}
+
+/** A classe de cor segue a posição entre os ativos, igual em todas as telas. Desativado fica cinza. */
+export function corDoProfissional(equipe: Profissional[], id: number): string {
+  const posicao = equipe.filter((p) => p.ativo).findIndex((p) => p.id === id)
+  return posicao < 0 ? 'cor-inativo' : `cor-${posicao % 6}`
+}
 
 export interface Expediente {
   id: number
@@ -145,6 +166,7 @@ export const api = {
   buscar: <T>(caminho: string) => pedir<T>(caminho),
   enviar: <T>(caminho: string, corpo?: unknown) =>
     pedir<T>(caminho, { method: 'POST', body: corpo === undefined ? undefined : JSON.stringify(corpo) }),
+  trocar: <T>(caminho: string, corpo: unknown) => pedir<T>(caminho, { method: 'PUT', body: JSON.stringify(corpo) }),
   apagar: (caminho: string) => pedir<void>(caminho, { method: 'DELETE' }),
   /** Junta todas as páginas de uma lista (a API devolve no máximo 100 por vez). */
   async todos<T>(caminho: string): Promise<T[]> {

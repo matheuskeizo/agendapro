@@ -42,6 +42,7 @@ export function Entrar() {
         <button className="botao" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
       </form>
       <p>É cliente e ainda não tem conta? <Link to="/criar-conta">Criar conta</Link></p>
+      <p>Quer usar no seu negócio? <Link to="/criar-empresa">Criar empresa</Link></p>
     </Porta>
   )
 }

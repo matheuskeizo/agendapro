@@ -141,7 +141,7 @@ class UsuarioServiceTest {
         when(usuarios.findByEmpresaId(eq(EMPRESA_ID), any(Pageable.class)))
                 .thenAnswer(chamada -> new PageImpl<>(List.of(ana), chamada.<Pageable>getArgument(1), 41));
 
-        PaginaResponse<UsuarioResponse> pagina = service.listar(EMPRESA_ID, 1, 20);
+        PaginaResponse<UsuarioResponse> pagina = service.listar(EMPRESA_ID, null, 1, 20);
 
         ArgumentCaptor<Pageable> pedido = ArgumentCaptor.forClass(Pageable.class);
         verify(usuarios).findByEmpresaId(eq(EMPRESA_ID), pedido.capture());
@@ -157,8 +157,8 @@ class UsuarioServiceTest {
 
     @Test
     void deveRecusarPaginacaoInvalidaAntesDeConsultarOBanco() {
-        assertThatThrownBy(() -> service.listar(EMPRESA_ID, -1, 20)).isInstanceOf(ParametroInvalidoException.class);
-        assertThatThrownBy(() -> service.listar(EMPRESA_ID, 0, 101)).isInstanceOf(ParametroInvalidoException.class);
+        assertThatThrownBy(() -> service.listar(EMPRESA_ID, null, -1, 20)).isInstanceOf(ParametroInvalidoException.class);
+        assertThatThrownBy(() -> service.listar(EMPRESA_ID, null, 0, 101)).isInstanceOf(ParametroInvalidoException.class);
 
         verifyNoInteractions(usuarios);
     }
