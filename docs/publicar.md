@@ -12,8 +12,9 @@ O banco gratuito do próprio Render não serve: ele expira em 30 dias.
 ## 2. API e telas no Render
 
 1. Crie a conta em <https://render.com> entrando com o GitHub.
-2. Em **New > Blueprint**, escolha o repositório `agendapro`.
-3. O Render pede três valores. Eles ficam só lá, nunca no Git:
+2. Se for publicar uma cópia, troque antes os nomes no `render.yaml`: eles são únicos no Render inteiro.
+3. Em **New > Blueprint**, escolha o repositório `agendapro`.
+4. O Render pede três valores. Eles ficam só lá, nunca no Git:
 
 | Variável | Valor |
 | --- | --- |
@@ -25,7 +26,7 @@ O `JWT_SECRET` é gerado pelo Render.
 
 ## 3. Conferir
 
-1. Veja no painel o endereço da API. Se não for `https://agendapro-api.onrender.com`, o nome já estava em uso: troque o destino de `/api/*` no `render.yaml` pelo endereço certo.
+1. **Antes de abrir as telas**, veja no painel o endereço da API. Ele precisa ser exatamente `https://agendapro-matheuskeizo-api.onrender.com`. Se for outro, troque o destino de `/api/*` no `render.yaml`: com o endereço errado, os logins iriam para o servidor de outra pessoa.
 2. Abra o endereço das telas e clique em **Experimentar sem cadastro**.
 
 ## O que esperar

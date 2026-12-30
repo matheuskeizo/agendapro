@@ -38,6 +38,11 @@ public class TratadorGlobalDeExcecoes extends ResponseEntityExceptionHandler {
         return problema(HttpStatus.UNAUTHORIZED, "CREDENCIAIS_INVALIDAS", "Credenciais inválidas", e.getMessage());
     }
 
+    @ExceptionHandler(LinkDeSenhaInvalidoException.class)
+    public ProblemDetail tratar(LinkDeSenhaInvalidoException e) {
+        return problema(HttpStatus.BAD_REQUEST, "LINK_DE_SENHA_INVALIDO", "Link inválido", e.getMessage());
+    }
+
     @ExceptionHandler(MuitasTentativasException.class)
     public ResponseEntity<ProblemDetail> tratar(MuitasTentativasException e) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)

@@ -5,5 +5,6 @@ public enum TipoDeNotificacao {
     REMARCACAO,
     CANCELAMENTO,
     LEMBRETE,
-    VAGA
+    VAGA,
+    SENHA
 }

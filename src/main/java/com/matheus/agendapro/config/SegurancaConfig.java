@@ -35,7 +35,8 @@ public class SegurancaConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(regras -> regras
-                        .requestMatchers(HttpMethod.POST, "/empresas", "/auth/login", "/auth/cadastro", "/demonstracao")
+                        .requestMatchers(HttpMethod.POST, "/empresas", "/auth/login", "/auth/cadastro", "/auth/esqueci-a-senha",
+                                "/auth/nova-senha", "/demonstracao")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info")
                         .permitAll()

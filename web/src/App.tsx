@@ -8,12 +8,14 @@ import { CriarConta } from './paginas/CriarConta'
 import { CriarEmpresa } from './paginas/CriarEmpresa'
 import { Entrar } from './paginas/Entrar'
 import { Equipe } from './paginas/Equipe'
+import { EsqueciASenha } from './paginas/EsqueciASenha'
 import { FichaDoProfissional } from './paginas/FichaDoProfissional'
 import { Historico } from './paginas/Historico'
 import { MarcarHorario } from './paginas/MarcarHorario'
 import { MeuExpediente } from './paginas/MeuExpediente'
 import { MeusHorarios } from './paginas/MeusHorarios'
 import { MinhaConta } from './paginas/MinhaConta'
+import { NovaSenha } from './paginas/NovaSenha'
 import { Painel } from './paginas/Painel'
 import { Servicos } from './paginas/Servicos'
 import { useSessao } from './sessao'
@@ -46,6 +48,8 @@ export function App() {
       <Route path="/entrar" element={<SemLogin><Entrar /></SemLogin>} />
       <Route path="/criar-conta" element={<SemLogin><CriarConta /></SemLogin>} />
       <Route path="/criar-empresa" element={<SemLogin><CriarEmpresa /></SemLogin>} />
+      <Route path="/esqueci-a-senha" element={<SemLogin><EsqueciASenha /></SemLogin>} />
+      <Route path="/nova-senha" element={<NovaSenha />} />
       <Route path="/agenda" element={<So papeis={EQUIPE}><Agenda /></So>} />
       <Route path="/clientes" element={<So papeis={['ADMIN', 'RECEPCAO']}><Clientes /></So>} />
       <Route path="/servicos" element={<So papeis={['ADMIN']}><Servicos /></So>} />

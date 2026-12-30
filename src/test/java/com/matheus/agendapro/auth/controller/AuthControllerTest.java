@@ -1,6 +1,7 @@
 package com.matheus.agendapro.auth.controller;
 
 import static org.hamcrest.Matchers.hasItems;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -19,6 +20,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.matheus.agendapro.auth.dto.LoginRequest;
 import com.matheus.agendapro.auth.dto.TokenResponse;
 import com.matheus.agendapro.auth.service.AuthService;
+import com.matheus.agendapro.auth.service.RecuperacaoDeSenhaService;
 import com.matheus.agendapro.shared.excecao.CredenciaisInvalidasException;
 import com.matheus.agendapro.shared.excecao.TratadorGlobalDeExcecoes;
 
@@ -35,7 +37,7 @@ class AuthControllerTest {
 
     @BeforeEach
     void configurar() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(service))
+        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(service, mock(RecuperacaoDeSenhaService.class)))
                 .setControllerAdvice(new TratadorGlobalDeExcecoes())
                 .build();
     }

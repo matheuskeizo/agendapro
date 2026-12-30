@@ -57,9 +57,15 @@ public class AuditoriaService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void registrar(String descricao) {
         UsuarioLogado quem = sessao.usuario();
+        registrar(quem.empresaId(), quem.id(), descricao);
+    }
+
+    /** Para o que acontece sem login, como criar a senha nova pelo link do e-mail. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void registrar(Long empresaId, Long usuarioId, String descricao) {
         banco.sql("INSERT INTO auditoria (empresa_id, usuario_id, descricao, em) VALUES (:empresaId, :usuarioId, :descricao, :em)")
-                .param("empresaId", quem.empresaId())
-                .param("usuarioId", quem.id())
+                .param("empresaId", empresaId)
+                .param("usuarioId", usuarioId)
                 .param("descricao", descricao)
                 .param("em", relogio.instant().atOffset(ZoneOffset.UTC))
                 .update();

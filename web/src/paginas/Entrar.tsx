@@ -45,6 +45,7 @@ export function Entrar() {
         {erro && <p className="erro" role="alert">{erro}</p>}
         <button className="botao" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
       </form>
+      {!demonstracao && <p><Link to="/esqueci-a-senha">Esqueci a senha</Link></p>}
       <p>É cliente e ainda não tem conta? <Link to="/criar-conta">Criar conta</Link></p>
       <p>Quer usar no seu negócio? <Link to="/criar-empresa">Criar empresa</Link></p>
     </Porta>

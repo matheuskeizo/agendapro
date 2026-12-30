@@ -20,7 +20,8 @@ import jakarta.servlet.http.HttpServletResponse;
 public class LimiteDasRotasPublicas implements WebMvcConfigurer {
 
     private static final Map<String, Integer> LIMITES = Map.of(
-            "/auth/login", 100, "/auth/cadastro", 20, "/empresas", 20, "/demonstracao", 30);
+            "/auth/login", 100, "/auth/cadastro", 20, "/empresas", 20, "/demonstracao", 30,
+            "/auth/esqueci-a-senha", 20, "/auth/nova-senha", 20);
 
     private final LimiteDeTentativas limite;
 

@@ -73,6 +73,10 @@ public class Notificacao {
 
     public void registrarEnvio(Instant agora) {
         this.enviadaEm = agora;
+        if (tipo == TipoDeNotificacao.SENHA) {
+            // o link abre a conta de alguém: depois de entregue, não há por que guardá-lo
+            this.texto = "";
+        }
     }
 
     /** Espera 2, 4, 8... minutos: um servidor fora do ar não recebe uma enxurrada quando volta. */

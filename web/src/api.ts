@@ -176,7 +176,7 @@ async function pedir<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
       campos?.join('. ') ?? problema?.detail ?? 'O servidor não respondeu como esperado. Tente de novo.',
     )
   }
-  return resposta.status === 204 ? (undefined as T) : resposta.json()
+  return resposta.status === 204 || resposta.status === 202 ? (undefined as T) : resposta.json()
 }
 
 export const api = {

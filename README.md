@@ -119,6 +119,8 @@ Fase 1:
 | --- | --- | --- |
 | `POST /empresas` | Qualquer pessoa | Cria a empresa e o primeiro admin dela |
 | `POST /auth/login` | Qualquer pessoa | Troca código da empresa, e-mail e senha por um token |
+| `POST /auth/esqueci-a-senha` | Qualquer pessoa | Envia por e-mail o link para criar uma senha nova. Responde 202 exista a conta ou não |
+| `POST /auth/nova-senha` | Quem tem o link | Cria a senha nova (`codigo` e `novaSenha`) |
 | `GET /me` | Qualquer usuário logado | Mostra quem é você e a sua empresa |
 | `PUT /me/senha` | Qualquer usuário logado | Troca a própria senha (`senhaAtual` e `novaSenha`) e devolve um token novo |
 | `POST /usuarios` | Admin | Cadastra um profissional ou alguém da recepção na própria empresa |
@@ -300,9 +302,10 @@ Limite conhecido: se a aplicação cair entre enviar e gravar que enviou, aquele
 
 - **A sessão cai na hora.** A cada requisição, a API confere no banco se o usuário está ativo e se a versão do token é a atual. Tirar o acesso ou trocar a senha soma 1 à versão, e os tokens antigos param de valer. Reativar a pessoa não os traz de volta.
 - **Trocar a senha** pede a senha atual, para um computador esquecido aberto não bastar para tomar a conta.
-- **Limite de tentativas:** 10 erros na mesma conta (empresa + e-mail) pedem uma espera de até 15 minutos, com 429 `MUITAS_TENTATIVAS` e o cabeçalho `Retry-After`. Vale igual para conta que não existe, senão o limite revelaria quais existem. Há também um teto por endereço de rede: 100 logins, 20 cadastros de cliente, 20 de empresa e 30 salões de demonstração. A contagem fica no PostgreSQL e sobe antes de conferir a senha, então chutes simultâneos não escapam.
+- **Esqueci a senha:** o link vale por 1 hora e funciona uma vez. O código é assinado e leva a versão da sessão: trocada a senha, a versão muda e o link morre, sem precisar de uma tabela de códigos. Ele não serve como token de login, vai depois do `#` para não cair em log de acesso e é apagado da fila depois do envio. Cada conta recebe no máximo 3 a cada 15 minutos.
+- **Limite de tentativas:** 10 erros na mesma conta (empresa + e-mail) pedem uma espera de até 15 minutos, com 429 `MUITAS_TENTATIVAS` e o cabeçalho `Retry-After`. Vale igual para conta que não existe, senão o limite revelaria quais existem. Há também um teto por endereço de rede: 100 logins, 20 cadastros de cliente, 20 de empresa, 20 pedidos de link, 20 senhas novas pelo link e 30 salões de demonstração. A contagem fica no PostgreSQL e sobe antes de conferir a senha, então chutes simultâneos não escapam.
 
-Limitações conhecidas: quem souber o código da empresa e o e-mail de alguém consegue travar o login dessa pessoa por até 15 minutos (quem já está logado continua). Não há "esqueci a senha". Atrás de um proxy, o endereço de rede só é o verdadeiro se o proxy mandar `X-Forwarded-For` a partir da rede interna.
+Limitações conhecidas: quem souber o código da empresa e o e-mail de alguém consegue travar o login dessa pessoa por até 15 minutos (quem já está logado continua, e criar uma senha nova pelo e-mail destrava). Atrás de um proxy, o endereço de rede só é o verdadeiro se o proxy mandar `X-Forwarded-For` a partir da rede interna.
 
 ### O que entra no histórico
 
@@ -321,6 +324,7 @@ Todo erro vem como `application/problem+json`, com um `codigo` estável para o f
 | --- | --- | --- |
 | 400 | `DADOS_INVALIDOS` | Campos faltando ou fora do formato (a lista vem em `erros`) |
 | 400 | `CORPO_INVALIDO` | Corpo ausente, JSON quebrado ou valor de formato inválido |
+| 400 | `LINK_DE_SENHA_INVALIDO` | O link de senha nova já foi usado, venceu ou não é válido |
 | 400 | `PARAMETRO_INVALIDO` | Parâmetro obrigatório ausente, horário que já passou ou fora do expediente, serviço que o profissional não executa, cadastro desativado, paginação fora do limite, id ou filtro com tipo errado, fuso horário inexistente, papel que a rota não cria nem desativa, usuário ou serviço que não existe na empresa, início depois do fim, telefone fora do padrão, e-mail de cliente com login alterado pela ficha |
 | 401 | `CREDENCIAIS_INVALIDAS` | Login recusado |
 | 401 | `NAO_AUTENTICADO` | Token ausente, inválido ou expirado, ou sessão encerrada |

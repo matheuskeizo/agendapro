@@ -2,7 +2,7 @@
 # Passo a passo em docs/publicar.md
 services:
   - type: web
-    name: agendapro-api
+    name: agendapro-matheuskeizo-api
     runtime: docker
     plan: free
     region: virginia
@@ -29,7 +29,7 @@ services:
         sync: false
 
   - type: web
-    name: agendapro
+    name: agendapro-matheuskeizo
     runtime: static
     rootDir: web
     autoDeployTrigger: checksPass
@@ -39,10 +39,11 @@ services:
       - key: VITE_DEMONSTRACAO
         value: "true"
     routes:
-      # o navegador fala só com o endereço das telas, então a API não precisa liberar CORS
+      # o navegador fala só com o endereço das telas, então a API não precisa liberar CORS.
+      # Este destino recebe as senhas de login: tem de ser a sua API. Nomes comuns já são de outras pessoas no Render
       - type: rewrite
         source: /api/*
-        destination: https://agendapro-api.onrender.com/*
+        destination: https://agendapro-matheuskeizo-api.onrender.com/*
       - type: rewrite
         source: /*
         destination: /index.html

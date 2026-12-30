@@ -60,7 +60,7 @@ public class AuthService {
         String codigo = Textos.normalizar(request.codigoEmpresa());
         String email = Textos.normalizar(request.email());
         // conta também o que não existe: um limite só para contas reais revelaria quais são
-        String conta = "conta:" + codigo + ":" + email;
+        String conta = chaveDaConta(codigo, email);
         limite.contar(conta, ERROS_POR_CONTA);
         Optional<Usuario> encontrado = empresas.findByCodigo(codigo)
                 .map(Empresa::getId)
@@ -75,6 +75,10 @@ public class AuthService {
         }
         limite.zerar(conta);
         return tokenService.emitir(encontrado.get());
+    }
+
+    static String chaveDaConta(String codigoEmpresa, String email) {
+        return "conta:" + codigoEmpresa + ":" + email;
     }
 
     /** Pede a senha atual mesmo de quem está logado: um computador esquecido aberto não basta para tomar a conta. */

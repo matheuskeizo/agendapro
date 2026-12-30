@@ -21,6 +21,7 @@ import com.matheus.agendapro.notificacao.repository.NotificacaoRepository;
 import com.matheus.agendapro.profissional.repository.ProfissionalRepository;
 import com.matheus.agendapro.servico.repository.ServicoRepository;
 import com.matheus.agendapro.shared.excecao.RecursoNaoEncontradoException;
+import com.matheus.agendapro.usuario.model.Usuario;
 
 /**
  * Escreve os e-mails e põe na fila, dentro da transação de quem chamou. Não fala com o servidor de e-mail:
@@ -79,6 +80,22 @@ public class NotificacaoService {
         enfileirar(TipoDeNotificacao.VAGA, espera.getEmpresaId(), espera.getClienteId(), espera.getProfissionalId(),
                 espera.getServicoId(), null, inicio, "Abriu um horário", "Abriu um horário no dia que você queria:",
                 "O horário não fica reservado: quem marcar primeiro fica com ele.\n" + link);
+    }
+
+    /** O código vai depois do #, que o navegador não manda para o servidor: não aparece em log de acesso. */
+    public void enviarLinkDeSenha(Usuario usuario, Empresa empresa, String codigo) {
+        String texto = """
+                Olá, %s!
+
+                Para criar uma senha nova, abra este link. Ele vale por 1 hora e só funciona uma vez:
+                %s/nova-senha#%s
+
+                Se você não pediu, ignore este e-mail: a sua senha continua a mesma.
+
+                %s
+                """.formatted(usuario.getNome(), propriedades.enderecoDoSite(), codigo, empresa.getNome());
+        notificacoes.save(new Notificacao(empresa.getId(), TipoDeNotificacao.SENHA, usuario.getEmail(), null, null,
+                "Criar uma senha nova", texto, relogio.instant()));
     }
 
     private void sobre(Agendamento agendamento, TipoDeNotificacao tipo, String assunto, String abertura) {
