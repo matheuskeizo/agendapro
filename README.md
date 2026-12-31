@@ -4,6 +4,8 @@
 
 Agendamento online para salões, clínicas e estúdios.
 
+**[Experimente online](https://agendapro-matheuskeizo.onrender.com)**: clique em *Experimentar sem cadastro* e receba um salão fictício só seu. A hospedagem é gratuita e dorme sem visitas, então o primeiro acesso pode levar cerca de um minuto.
+
 **O problema:** quem marca horário por WhatsApp e caderno acaba colocando duas pessoas no mesmo horário e perde dinheiro quando alguém cancela em cima da hora.
 
 **O que o AgendaPro faz:** mostra só os horários realmente livres, impede a marcação em dobro mesmo com duas pessoas clicando ao mesmo tempo e dá a cada pessoa da equipe só o acesso de que ela precisa. Várias empresas usam o mesmo sistema sem ver os dados umas das outras.
@@ -49,7 +51,7 @@ Agendamento online para salões, clínicas e estúdios.
 - [x] E-mails, lembretes e lista de espera, para preencher o horário que vagou
 - [x] Agenda da semana, atualização automática e link de cadastro para mandar aos clientes
 - [x] Painel do dono: faturado, faltas, cancelamentos e horários recuperados
-- [ ] Demonstração online
+- [x] Demonstração online
 
 ## Stack
 
