@@ -1,36 +1,66 @@
-import { useState, type CSSProperties } from 'react'
-import { Link } from 'react-router'
-import { api, corDoProfissional, NOME_DO_STATUS, type Agendamento, type Bloqueio, type Expediente, type Pagina, type Profissional } from '../api'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { api, corDoProfissional, NOME_DO_STATUS, type Agendamento, type Bloqueio, type Expediente, type Profissional } from '../api'
 import { DetalheDoAgendamento } from '../componentes/DetalheDoAgendamento'
 import { Janela } from '../componentes/Janela'
 import { Marcar } from '../componentes/Marcar'
-import { diaDaSemana, escreverDia, hojeEm, hora, minutosDaHora, minutosNoDia, semanaDe, somarDias } from '../datas'
+import { Semana } from '../componentes/Semana'
+import { diaDaSemana, diaValido, escreverDia, hojeEm, hora, minutosDaHora, minutosNoDia, semanaDe } from '../datas'
 import { useEu } from '../sessao'
 import { useBusca } from '../useBusca'
 
 const PIXELS_POR_MINUTO = 1.7
+const ATUALIZAR_A_CADA = 60_000
 
+type DoProfissional<T> = T & { profissionalId: number }
+
+/** Uma coluna é um profissional num dia: na visão do dia muda o profissional; na da semana, o dia. */
 interface Coluna {
-  profissional: Profissional
+  chave: string
+  titulo: string
+  dia: string
   cor: string
   expedientes: Expediente[]
   bloqueios: Bloqueio[]
+  agendamentos: Agendamento[]
 }
 
 export function Agenda() {
   const eu = useEu()
   const fuso = eu.empresa.fusoHorario
-  const hoje = hojeEm(fuso)
-  const [dia, setDia] = useState(hoje)
+  // no endereço, para recarregar a página sem perder o lugar
+  const [lugar, setLugar] = useSearchParams()
+  const [agora, setAgora] = useState(() => new Date())
   const [aberto, setAberto] = useState<Agendamento | null>(null)
   const [marcando, setMarcando] = useState(false)
   const [aviso, setAviso] = useState('')
 
-  const agenda = useBusca(dia, () => carregarDia(dia, eu.papel === 'PROFISSIONAL' ? eu.id : null))
+  const hoje = hojeEm(fuso, agora)
+  const pedido = lugar.get('dia')
+  const dia = diaValido(pedido) ? pedido : hoje
+  const naSemana = lugar.get('visao') === 'semana'
+  const dias = naSemana ? semanaDe(dia) : [dia]
 
-  function trocarDia(novo: string) {
-    if (!novo) return
-    setDia(novo)
+  const agenda = useBusca(`${dias[0]}/${dias.at(-1)}`, () => carregar(dias[0], dias.at(-1)!))
+  const { recarregar } = agenda
+
+  // a recepção deixa a agenda aberta o dia todo, e os clientes marcam sozinhos enquanto isso
+  useEffect(() => {
+    function atualizar() {
+      if (document.visibilityState !== 'visible') return
+      setAgora(new Date())
+      recarregar()
+    }
+    const relogio = setInterval(atualizar, ATUALIZAR_A_CADA)
+    document.addEventListener('visibilitychange', atualizar)
+    return () => {
+      clearInterval(relogio)
+      document.removeEventListener('visibilitychange', atualizar)
+    }
+  }, [recarregar])
+
+  function ir(mudancas: Record<string, string>) {
+    setLugar((atual) => ({ ...Object.fromEntries(atual), ...mudancas }), { replace: true })
     setAviso('')
   }
 
@@ -38,57 +68,80 @@ export function Agenda() {
     setAberto(null)
     setMarcando(false)
     setAviso(mensagem)
-    agenda.recarregar()
+    recarregar()
   }
 
-  const ativos = agenda.dados?.agendamentos.filter((a) => a.status !== 'CANCELADO') ?? []
+  const profissionais = agenda.dados?.profissionais ?? []
+  const agendamentos = agenda.dados?.agendamentos ?? []
+  const visiveis = profissionais
+    .filter((p) => eu.papel !== 'PROFISSIONAL' || p.usuarioId === eu.id)
+    // quem foi desativado ainda aparece quando tem alguém marcado, para ninguém ser esquecido
+    .filter((p) => p.ativo || agendamentos.some((a) => a.profissionalId === p.id && a.status !== 'CANCELADO'))
+  const escolhido = visiveis.find((p) => p.id === Number(lugar.get('profissional'))) ?? visiveis[0]
+  const mostrados = naSemana ? visiveis.filter((p) => p === escolhido) : visiveis
+
+  const colunas = mostrados.flatMap((p) => dias.map((d): Coluna => ({
+    chave: `${p.id}/${d}`,
+    titulo: naSemana ? escreverDia(d, { weekday: 'short', day: 'numeric' }).replace('.', '') : p.nome + (p.ativo ? '' : ' (desativado)'),
+    dia: d,
+    // pela equipe inteira, para o profissional ver a mesma cor que a recepção vê
+    cor: corDoProfissional(profissionais, p.id),
+    expedientes: agenda.dados?.expedientes.filter((e) => e.profissionalId === p.id && e.diaDaSemana === diaDaSemana(d)) ?? [],
+    bloqueios: agenda.dados?.bloqueios.filter((b) => b.profissionalId === p.id && cruza(b, d, fuso)) ?? [],
+    agendamentos: agendamentos.filter((a) => a.profissionalId === p.id && a.status !== 'CANCELADO' && hojeEm(fuso, new Date(a.inicio)) === d),
+  })))
+  const doPeriodo = agendamentos.filter((a) => mostrados.some((p) => p.id === a.profissionalId))
+  const cancelados = doPeriodo.filter((a) => a.status === 'CANCELADO').length
 
   return (
     <div className="agenda">
       <div className="agenda-topo">
         <div>
-          <h1>{escreverDia(dia, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
-          <p>{agenda.dados ? resumo(ativos.length, agenda.dados.agendamentos.length - ativos.length) : ' '}</p>
+          <h1>{naSemana ? escreverSemana(dias[0], dias[6]) : escreverDia(dia, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+          <p>{agenda.dados ? resumo(doPeriodo.length - cancelados, cancelados) : ' '}</p>
         </div>
         <button type="button" className="botao" onClick={() => setMarcando(true)}>Marcar horário</button>
       </div>
 
       <div className="agenda-navegacao">
-        <div className="semana" role="group" aria-label="Dia da agenda">
-          <button type="button" className="semana-passo" aria-label="Semana anterior" onClick={() => trocarDia(somarDias(dia, -7))}>‹</button>
-          {semanaDe(dia).map((d) => (
-            <button key={d} type="button" className="semana-dia" aria-pressed={d === dia} data-hoje={d === hoje || undefined}
-              aria-label={escreverDia(d, { weekday: 'long', day: 'numeric', month: 'long' })} onClick={() => trocarDia(d)}>
-              <span>{escreverDia(d, { weekday: 'short' }).replace('.', '')}</span>
-              <b>{Number(d.slice(8))}</b>
-            </button>
-          ))}
-          <button type="button" className="semana-passo" aria-label="Próxima semana" onClick={() => trocarDia(somarDias(dia, 7))}>›</button>
+        <Semana rotulo="Dia da agenda" dia={dia} hoje={hoje} aoTrocar={(d) => ir({ dia: d })} />
+        <button type="button" className="botao-claro" disabled={dia === hoje} onClick={() => ir({ dia: hoje })}>Hoje</button>
+        <input type="date" aria-label="Ir para a data" value={dia} onChange={(e) => e.target.value && ir({ dia: e.target.value })} />
+        <div className="alternar" role="group" aria-label="Visão">
+          <button type="button" aria-pressed={!naSemana} onClick={() => ir({ visao: 'dia' })}>Dia</button>
+          <button type="button" aria-pressed={naSemana} onClick={() => ir({ visao: 'semana' })}>Semana</button>
         </div>
-        <button type="button" className="botao-claro" disabled={dia === hoje} onClick={() => trocarDia(hoje)}>Hoje</button>
-        <input type="date" aria-label="Ir para a data" value={dia} onChange={(e) => trocarDia(e.target.value)} />
+        {naSemana && eu.papel !== 'PROFISSIONAL' && escolhido && (
+          <label className="agenda-de">
+            Agenda de{' '}
+            <select value={escolhido.id} onChange={(e) => ir({ profissional: e.target.value })}>
+              {visiveis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+            </select>
+          </label>
+        )}
       </div>
 
       <p className="aviso-feito" role="status">{aviso}</p>
-      {agenda.erro && <p className="erro">{agenda.erro} <button type="button" className="botao-texto" onClick={agenda.recarregar}>Tentar de novo</button></p>}
+      {agenda.erro && <p className="erro">{agenda.erro} <button type="button" className="botao-texto" onClick={recarregar}>Tentar de novo</button></p>}
       {agenda.carregando && <p className="aviso-calmo">Carregando a agenda…</p>}
-      {agenda.dados?.colunas.length === 0 && eu.papel === 'ADMIN' && <PrimeirosPassos />}
-      {agenda.dados?.colunas.length === 0 && eu.papel !== 'ADMIN' && (
+      {agenda.dados && visiveis.length === 0 && eu.papel === 'ADMIN' && <PrimeirosPassos />}
+      {agenda.dados && visiveis.length === 0 && eu.papel !== 'ADMIN' && (
         <p className="aviso-calmo">
           {eu.papel === 'PROFISSIONAL'
             ? 'Seu login ainda não está ligado a uma agenda. Peça à administração para fazer a ligação.'
             : 'Ainda não há profissionais cadastrados. Quem cadastra é a administração.'}
         </p>
       )}
-      {!!agenda.dados?.colunas.length && (
-        <Quadro dia={dia} fuso={fuso} colunas={agenda.dados.colunas} agendamentos={ativos} aoAbrir={setAberto} />
+      {colunas.length > 0 && (
+        <Quadro rotulo={naSemana ? `Agenda da semana de ${escolhido.nome}` : 'Agenda do dia por profissional'}
+          fuso={fuso} agora={agora} colunas={colunas} aoAbrir={setAberto} />
       )}
 
       {aberto && <DetalheDoAgendamento agendamento={aberto} aoFechar={() => setAberto(null)} aoMudar={mudou} />}
       {marcando && (
         <Janela titulo="Marcar horário" aoFechar={() => setMarcando(false)}>
           <Marcar diaInicial={dia} aoMarcar={(novo) => {
-            setDia(hojeEm(fuso, new Date(novo.inicio)))
+            ir({ dia: hojeEm(fuso, new Date(novo.inicio)) })
             mudou(`Horário de ${novo.clienteNome} marcado às ${hora(novo.inicio, fuso)} com ${novo.profissionalNome}.`)
           }} />
         </Janela>
@@ -110,22 +163,20 @@ function PrimeirosPassos() {
   )
 }
 
-function Quadro({ dia, fuso, colunas, agendamentos, aoAbrir }: {
-  dia: string
+function Quadro({ rotulo, fuso, agora, colunas, aoAbrir }: {
+  rotulo: string
   fuso: string
+  agora: Date
   colunas: Coluna[]
-  agendamentos: Agendamento[]
   aoAbrir: (a: Agendamento) => void
 }) {
-  const extremos = [
-    ...colunas.flatMap((c) => c.expedientes.flatMap((e) => [minutosDaHora(e.horaInicio), minutosDaHora(e.horaFim)])),
-    ...agendamentos.flatMap((a) => [minutosNoDia(a.inicio, dia, fuso), minutosNoDia(a.fim, dia, fuso)]),
-  ]
+  const extremos = colunas.flatMap((c) => [
+    ...c.expedientes.flatMap((e) => [minutosDaHora(e.horaInicio), minutosDaHora(e.horaFim)]),
+    ...c.agendamentos.flatMap((a) => [minutosNoDia(a.inicio, c.dia, fuso), minutosNoDia(a.fim, c.dia, fuso)]),
+  ])
   const abre = extremos.length ? Math.floor(Math.min(...extremos) / 60) * 60 : 9 * 60
   const fecha = extremos.length ? Math.ceil(Math.max(...extremos) / 60) * 60 : 18 * 60
   const horas = Array.from({ length: (fecha - abre) / 60 + 1 }, (_, i) => abre + i * 60)
-  const [abertoEm] = useState(() => new Date())
-  const agora = minutosNoDia(abertoEm, dia, fuso)
 
   /** Posição na coluna, sem passar das bordas (um bloqueio de férias atravessa dias). */
   function posicao(de: number, ate: number): CSSProperties {
@@ -135,75 +186,68 @@ function Quadro({ dia, fuso, colunas, agendamentos, aoAbrir }: {
   }
 
   return (
-    <div className="quadro" tabIndex={0} role="region" aria-label="Agenda do dia por profissional">
+    <div className="quadro" tabIndex={0} role="region" aria-label={rotulo}>
       <div className="quadro-grade" style={{ '--colunas': colunas.length, '--hora': `${60 * PIXELS_POR_MINUTO}px` } as CSSProperties}>
         <div className="quadro-canto" />
-        {colunas.map(({ profissional, cor }) => (
-          <h2 key={profissional.id} className={`quadro-nome ${cor}`}>{profissional.nome}{!profissional.ativo && ' (desativado)'}</h2>
-        ))}
+        {colunas.map((c) => <h2 key={c.chave} className={`quadro-nome ${c.cor}`}>{c.titulo}</h2>)}
 
         <div className="quadro-horas" style={{ height: (fecha - abre) * PIXELS_POR_MINUTO }}>
           {horas.map((m) => (
             <span key={m} style={{ top: (m - abre) * PIXELS_POR_MINUTO }}>{String(m / 60).padStart(2, '0')}:00</span>
           ))}
         </div>
-        {colunas.map(({ profissional, cor, expedientes, bloqueios }) => (
-          <div key={profissional.id} className={`quadro-coluna ${cor}`}>
-            {expedientes.map((e) => (
-              <div key={e.id} className="expediente" style={posicao(minutosDaHora(e.horaInicio), minutosDaHora(e.horaFim))} />
-            ))}
-            {expedientes.length === 0 && <p className="sem-expediente">Não atende neste dia</p>}
-            {bloqueios.map((b) => (
-              <div key={b.id} className="bloqueio" style={posicao(minutosNoDia(b.inicio, dia, fuso), minutosNoDia(b.fim, dia, fuso))}>
-                {b.motivo ?? 'Bloqueado'}
-              </div>
-            ))}
-            {agendamentos.filter((a) => a.profissionalId === profissional.id).map((a) => (
-              <button key={a.id} type="button" className="ficha" data-status={a.status} onClick={() => aoAbrir(a)}
-                style={posicao(minutosNoDia(a.inicio, dia, fuso), minutosNoDia(a.fim, dia, fuso))}>
-                <b>{a.clienteNome}</b>
-                <span>
-                  {hora(a.inicio, fuso)} {a.servicoNome}
-                  {a.status !== 'AGENDADO' && ` (${NOME_DO_STATUS[a.status].toLowerCase()})`}
-                </span>
-              </button>
-            ))}
-            {agora > abre && agora < fecha && <div className="agora" style={{ top: (agora - abre) * PIXELS_POR_MINUTO }} />}
-          </div>
-        ))}
+        {colunas.map(({ chave, cor, dia, expedientes, bloqueios, agendamentos }) => {
+          const minutoAtual = minutosNoDia(agora, dia, fuso)
+          return (
+            <div key={chave} className={`quadro-coluna ${cor}`}>
+              {expedientes.map((e) => (
+                <div key={e.id} className="expediente" style={posicao(minutosDaHora(e.horaInicio), minutosDaHora(e.horaFim))} />
+              ))}
+              {expedientes.length === 0 && <p className="sem-expediente">Não atende neste dia</p>}
+              {bloqueios.map((b) => (
+                <div key={b.id} className="bloqueio" style={posicao(minutosNoDia(b.inicio, dia, fuso), minutosNoDia(b.fim, dia, fuso))}>
+                  {b.motivo ?? 'Bloqueado'}
+                </div>
+              ))}
+              {agendamentos.map((a) => {
+                const [de, ate] = [minutosNoDia(a.inicio, dia, fuso), minutosNoDia(a.fim, dia, fuso)]
+                return (
+                  <button key={a.id} type="button" className="ficha" data-status={a.status} data-curta={ate - de < 30 || undefined}
+                    onClick={() => aoAbrir(a)} style={posicao(de, ate)}>
+                    <b>{a.clienteNome}</b>
+                    <span>
+                      {hora(a.inicio, fuso)} {a.servicoNome}
+                      {a.status !== 'AGENDADO' && ` (${NOME_DO_STATUS[a.status].toLowerCase()})`}
+                    </span>
+                  </button>
+                )
+              })}
+              {minutoAtual > abre && minutoAtual < fecha && <div className="agora" style={{ top: (minutoAtual - abre) * PIXELS_POR_MINUTO }} />}
+            </div>
+          )
+        })}
       </div>
     </div>
   )
 }
 
-/** usuarioId preenchido: é um profissional, que só enxerga a própria coluna. */
-async function carregarDia(dia: string, usuarioId: number | null) {
-  const [profissionais, agendamentos] = await Promise.all([
+async function carregar(de: string, ate: string) {
+  const [profissionais, agendamentos, fundo] = await Promise.all([
     api.todos<Profissional>('/profissionais'),
-    api.todos<Agendamento>(`/agendamentos?de=${dia}&ate=${dia}`),
+    api.todos<Agendamento>(`/agendamentos?de=${de}&ate=${ate}`),
+    api.buscar<{ expedientes: DoProfissional<Expediente>[]; bloqueios: DoProfissional<Bloqueio>[] }>(`/agenda?de=${de}&ate=${ate}`),
   ])
-  const visiveis = profissionais
-    .filter((p) => usuarioId === null || p.usuarioId === usuarioId)
-    // quem foi desativado ainda aparece no dia em que tem alguém marcado, para ninguém ser esquecido
-    .filter((p) => p.ativo || agendamentos.some((a) => a.profissionalId === p.id && a.status !== 'CANCELADO'))
-  if (visiveis.length === 0) return { colunas: [], agendamentos: [] }
+  return { profissionais, agendamentos, ...fundo }
+}
 
-  // um dia de folga para cada lado cobre qualquer fuso; o quadro corta o que ficar fora
-  const periodo = `de=${somarDias(dia, -1)}T00:00:00Z&ate=${somarDias(dia, 2)}T00:00:00Z`
-  const colunas = await Promise.all(visiveis.map(async (profissional): Promise<Coluna> => {
-      const [expedientes, bloqueios] = await Promise.all([
-        api.todos<Expediente>(`/profissionais/${profissional.id}/horarios`),
-        api.buscar<Pagina<Bloqueio>>(`/profissionais/${profissional.id}/bloqueios?${periodo}&tamanho=100`),
-      ])
-      return {
-        profissional,
-        // pela equipe inteira, para o profissional ver a mesma cor que a recepção vê
-        cor: corDoProfissional(profissionais, profissional.id),
-        expedientes: expedientes.filter((e) => e.diaDaSemana === diaDaSemana(dia)),
-        bloqueios: bloqueios.conteudo,
-      }
-    }))
-  return { colunas, agendamentos }
+function cruza(bloqueio: Bloqueio, dia: string, fuso: string): boolean {
+  return minutosNoDia(bloqueio.inicio, dia, fuso) < 1440 && minutosNoDia(bloqueio.fim, dia, fuso) > 0
+}
+
+/** "5 a 11 de janeiro" ou "29 de dezembro a 4 de janeiro" */
+function escreverSemana(de: string, ate: string): string {
+  const mesmoMes = de.slice(0, 7) === ate.slice(0, 7)
+  return `${escreverDia(de, mesmoMes ? { day: 'numeric' } : { day: 'numeric', month: 'long' })} a ${escreverDia(ate, { day: 'numeric', month: 'long' })}`
 }
 
 function resumo(ativos: number, cancelados: number): string {

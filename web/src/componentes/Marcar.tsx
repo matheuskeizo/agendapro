@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, ErroDaApi, mensagemDe, type Agendamento, type Profissional, type Servico } from '../api'
-import { dinheiro } from '../datas'
+import { dinheiro, duracao } from '../datas'
 import { useEu } from '../sessao'
 import { useBusca } from '../useBusca'
 import { EscolherHorario } from './EscolherHorario'
@@ -87,7 +87,7 @@ export function Marcar({ servicoInicial, profissionalInicial, diaInicial, aoMarc
             <label key={s.id} className="opcao">
               <input type="radio" name="servico" checked={s.id === servicoId} onChange={() => escolherServico(s.id)} />
               <span>{s.nome}</span>
-              <small>{s.duracaoMinutos} min, {dinheiro(s.preco)}</small>
+              <small>{duracao(s.duracaoMinutos)}, {dinheiro(s.preco)}</small>
             </label>
           ))}
         </div>
@@ -134,7 +134,7 @@ function EscolherCliente({ escolhido, podeCadastrar, aoEscolher }: {
   const [cadastrando, setCadastrando] = useState(false)
   const busca = texto.trim()
   const nomes = useBusca(busca.length < 2 ? null : busca, () =>
-    api.buscar<Nome[]>(`/clientes/nomes?busca=${encodeURIComponent(busca)}`))
+    api.buscar<Nome[]>(`/clientes/nomes?busca=${encodeURIComponent(busca)}`), 250)
 
   if (escolhido) {
     return (

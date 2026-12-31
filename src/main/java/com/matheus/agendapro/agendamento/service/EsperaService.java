@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -119,24 +120,26 @@ public class EsperaService {
     }
 
     /**
-     * Avisa quem espera por este dia e cabe no período que vagou. quemLiberou fica de fora: acabou de abrir
-     * mão do horário. Nada aqui pode falhar por regra de negócio, ou o cancelamento seria desfeito junto.
+     * Avisa quem espera por algum dia do período que vagou e cabe nele. quemLiberou fica de fora: acabou de
+     * abrir mão do horário (nulo quando foi a equipe que removeu um bloqueio). Nada aqui pode falhar por regra
+     * de negócio, ou o cancelamento seria desfeito junto.
      */
-    void avisarVaga(Long empresaId, Long profissionalId, Long quemLiberou, Instant inicio, Instant fim) {
-        LocalDate dia = inicio.atZone(disponibilidade.fusoDaEmpresa(empresaId)).toLocalDate();
-        List<Espera> doDia = esperas.findByEmpresaIdAndProfissionalIdAndDiaOrderById(empresaId, profissionalId, dia);
-        if (doDia.isEmpty()) {
+    public void avisarVaga(Long empresaId, Long profissionalId, Long quemLiberou, Instant inicio, Instant fim) {
+        ZoneId fuso = disponibilidade.fusoDaEmpresa(empresaId);
+        List<Espera> doPeriodo = esperas.findByEmpresaIdAndProfissionalIdAndDiaBetweenOrderById(
+                empresaId, profissionalId, inicio.atZone(fuso).toLocalDate(), fim.atZone(fuso).toLocalDate());
+        if (doPeriodo.isEmpty()) {
             return;
         }
         Profissional profissional = acesso.buscar(empresaId, profissionalId);
-        for (Espera espera : doDia) {
+        for (Espera espera : doPeriodo) {
             if (espera.getClienteId().equals(quemLiberou)) {
                 continue;
             }
             Servico servico = servicos.findByIdAndEmpresaId(espera.getServicoId(), empresaId)
                     .orElseThrow(RecursoNaoEncontradoException::servico);
             Duration duracao = Duration.ofMinutes(servico.getDuracaoMinutos());
-            disponibilidade.vagas(profissional, servico, dia).stream()
+            disponibilidade.vagas(profissional, servico, espera.getDia()).stream()
                     .filter(vaga -> vaga.isBefore(fim) && vaga.plus(duracao).isAfter(inicio))
                     .findFirst()
                     .ifPresent(vaga -> {

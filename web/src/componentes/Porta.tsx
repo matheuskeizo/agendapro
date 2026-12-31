@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 export function Porta({ children }: { children: ReactNode }) {
   return (
     <div className="porta">
-      <div className="porta-vitrine">
+      <header className="porta-vitrine">
         <strong>AgendaPro</strong>
         <div className="cartela" aria-hidden="true">
           <div><i className="cor-0" style={{ flex: 3 }} /><i className="cor-0" style={{ flex: 2 }} /><i className="vago" style={{ flex: 2 }} /><i className="cor-0" style={{ flex: 4 }} /></div>
@@ -13,7 +13,7 @@ export function Porta({ children }: { children: ReactNode }) {
           <div><i className="cor-3" style={{ flex: 4 }} /><i className="vago" style={{ flex: 1 }} /><i className="cor-3" style={{ flex: 3 }} /><i className="cor-3" style={{ flex: 3 }} /></div>
         </div>
         <p>Cada horário tem um dono só.</p>
-      </div>
+      </header>
       <main className="porta-formulario">{children}</main>
     </div>
   )

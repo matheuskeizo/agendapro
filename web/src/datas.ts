@@ -17,6 +17,10 @@ export function diaDaSemana(dia: string): number {
   return new Date(`${dia}T00:00:00Z`).getUTCDay() || 7
 }
 
+export function diaValido(texto: string | null): texto is string {
+  return texto !== null && /^\d{4}-\d{2}-\d{2}$/.test(texto) && !Number.isNaN(Date.parse(texto))
+}
+
 export function semanaDe(dia: string): string[] {
   const segunda = somarDias(dia, 1 - diaDaSemana(dia))
   return Array.from({ length: 7 }, (_, i) => somarDias(segunda, i))
@@ -66,6 +70,13 @@ export function instanteEm(dia: string, horario: string, fuso: string): string {
     instante += (minutosDaHora(horario) - minutosNoDia(new Date(instante), dia, fuso)) * 60_000
   }
   return new Date(instante).toISOString()
+}
+
+/** 45 min, 1 h, 1 h 30 */
+export function duracao(minutos: number): string {
+  if (minutos < 60) return `${minutos} min`
+  const resto = minutos % 60
+  return `${Math.floor(minutos / 60)} h${resto ? ` ${String(resto).padStart(2, '0')}` : ''}`
 }
 
 export function telefone(digitos: string): string {

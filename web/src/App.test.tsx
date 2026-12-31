@@ -84,7 +84,7 @@ test('o link do e-mail pede a senha e depois abre no dia da vaga', async () => {
   await pessoa.click(screen.getByRole('button', { name: 'Entrar' }))
 
   expect(await screen.findByRole('button', { name: '09:00' })).toBeTruthy()
-  expect(screen.getByText('segunda-feira, 5 de janeiro')).toBeTruthy()
+  expect(screen.getByText('segunda-feira, 5 de janeiro', { selector: 'p' })).toBeTruthy()
 })
 
 test('o cliente vê a própria espera e sai dela', async () => {

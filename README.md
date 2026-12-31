@@ -14,6 +14,8 @@ Agendamento online para salões, clínicas e estúdios.
 
 ![Agenda do dia, com uma coluna e uma cor por profissional](docs/img/agenda.png)
 
+![Agenda da semana de um profissional](docs/img/semana.png)
+
 ![Painel do dono: faturado, recuperado pela lista de espera e perdido em faltas no mês](docs/img/painel.png)
 
 ![Expediente da semana na ficha do profissional](docs/img/expediente.png)
@@ -25,7 +27,7 @@ Agendamento online para salões, clínicas e estúdios.
 ## Destaques
 
 - **Nunca marca em dobro.** Quem garante é o PostgreSQL, com uma restrição de exclusão, e não só um `if` na aplicação. Um teste solta 8 requisições juntas para o mesmo horário, 10 vezes: sempre uma recebe 201 e sete recebem 409.
-- **O horário que vaga volta para a agenda.** Alguém cancelou? Quem estava na lista de espera daquele dia recebe um e-mail com o link, e o primeiro a marcar fica com o horário.
+- **O horário que vaga volta para a agenda.** Alguém cancelou, ou uma folga foi removida? Quem estava na lista de espera daquele dia recebe um e-mail com o link, e o primeiro a marcar fica com o horário.
 - **O dono vê o resultado em dinheiro.** O painel mostra, mês a mês, o que entrou, o que se perdeu em faltas e o que a lista de espera recuperou.
 - **Nenhum aviso se perde.** O e-mail entra na fila na mesma transação do agendamento. Com o servidor de e-mail fora do ar, a marcação funciona e o aviso sai depois.
 - **O teste prova o que diz.** Retirando a restrição do banco, o teste da disputa falha nas 10 repetições.
@@ -45,6 +47,7 @@ Agendamento online para salões, clínicas e estúdios.
 - [x] Telas de cadastro: empresa, serviços, equipe, expediente, folgas e clientes
 - [x] Segurança: acesso cortado na hora, troca de senha, limite de tentativas, histórico de alterações e isolamento em todas as rotas
 - [x] E-mails, lembretes e lista de espera, para preencher o horário que vagou
+- [x] Agenda da semana, atualização automática e link de cadastro para mandar aos clientes
 - [x] Painel do dono: faturado, faltas, cancelamentos e horários recuperados
 - [ ] Demonstração online
 
@@ -169,6 +172,7 @@ Agendamentos (fase 3B). Os quatro papéis usam as mesmas rotas, e cada um alcan�
 | `POST /espera` | Cliente | Entra na lista de espera (`profissionalId`, `servicoId` e `dia`) |
 | `GET /espera` | Cliente | Lista as próprias esperas, de hoje em diante |
 | `DELETE /espera/{id}` | Cliente | Sai da lista |
+| `GET /agenda?de=2026-12-28&ate=2027-01-03` | Admin, recepção ou o próprio profissional | Expediente e bloqueios da equipe no período, até 31 dias. O profissional só recebe os seus |
 | `GET /painel?de=2026-12-01&ate=2026-12-31` | Admin | Números do período, no total e por profissional |
 | `GET /auditoria?busca=bia` | Admin | Histórico de quem fez o quê, do mais novo para o mais antigo (`busca` opcional, paginado) |
 
@@ -270,7 +274,7 @@ curl -s -X POST localhost:8081/agendamentos -H "Authorization: Bearer $TOKEN" -H
 - **Quando sai e-mail:** ao marcar, remarcar e cancelar, um lembrete 24 horas antes e quando abre uma vaga. Cliente sem e-mail não recebe nada.
 - **Lembrete uma vez só** por horário. Quem marca com menos de 24 horas já recebeu a confirmação e não ganha lembrete.
 - **A vaga não fica reservada.** Todos os que esperam por aquele dia e cabem no período são avisados e marcam pelo caminho normal, onde o banco decide quem chegou primeiro.
-- **O que abre vaga:** cancelar e remarcar. Apagar um bloqueio ou ampliar o expediente ainda não avisa ninguém.
+- **O que abre vaga:** cancelar, remarcar e apagar um bloqueio, mesmo de vários dias. Ampliar o expediente ainda não avisa ninguém.
 - **Sai da lista** quem marca o que esperava. Se tinha sido avisado de uma vaga, o agendamento fica com `da_espera`: é o horário recuperado.
 
 ### O que cada número do painel conta
@@ -521,6 +525,10 @@ erDiagram
 | --- | --- | --- |
 | Esconder por papel | A tela leva cada papel ao seu lugar, mas quem protege é a API | Qualquer pessoa pode chamar a API sem passar pela tela |
 | Onde fica o token | `sessionStorage` | Sobrevive ao recarregar e some ao fechar a aba. Um script malicioso na página conseguiria ler, e por isso o token vale no máximo 1 hora |
+| Agenda aberta o dia todo | Busca de novo a cada minuto, só com a aba visível | Os clientes marcam sozinhos, e a recepção não pode trabalhar com a tela velha. WebSocket seria uma peça a mais para o mesmo resultado |
+| Falha ao atualizar | Mostra o erro e mantém o que já estava na tela | Uma queda de um minuto não pode apagar a agenda da frente de quem atende |
+| Dia e visão no endereço | `/agenda?dia=...&visao=semana` | Recarregar a página não perde o lugar |
+| Um arquivo de JavaScript só | Sem dividir por tela | Medido: dividir pouparia 10 kB de 97 kB, em troca de até cinco downloads a mais por tela |
 | Fuso | Dia e hora sempre os da empresa, nunca os do computador | Quem viaja não pode ver a agenda deslocada |
 | CORS | Não é liberado: no desenvolvimento, o Vite repassa `/api` para a API | Menos uma porta aberta |
 | Profissional desativado | Continua na agenda nos dias em que tem alguém marcado | Se a coluna sumisse, a equipe esqueceria um cliente que vem |

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { diaDaSemana, hojeEm, hora, minutosNoDia, semanaDe, somarDias, mesDe, instanteEm, telefone } from './datas'
+import { diaDaSemana, diaValido, duracao, hojeEm, hora, minutosNoDia, semanaDe, somarDias, mesDe, instanteEm, telefone } from './datas'
 
 const SP = 'America/Sao_Paulo'
 
@@ -40,4 +40,12 @@ test('a hora digitada vale no fuso da empresa, inclusive perto da troca de horá
 test('o telefone aparece com DDD e hífen', () => {
   expect(telefone('11987654321')).toBe('(11) 98765-4321')
   expect(telefone('1133334444')).toBe('(11) 3333-4444')
+})
+
+test('a duração passa a horas a partir de 60 minutos', () => {
+  expect([45, 60, 65, 90, 120].map(duracao)).toEqual(['45 min', '1 h', '1 h 05', '1 h 30', '2 h'])
+})
+
+test('só aceita dia que existe no formato da API', () => {
+  expect([null, '', '2099-1-5', '2099-99-99', '2099-01-05'].map(diaValido)).toEqual([false, false, false, false, true])
 })

@@ -11,6 +11,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -172,6 +173,22 @@ class NotificacoesIT extends IntegracaoBase {
     }
 
     @Test
+    void removerUmaFolgaAvisaQuemEsperavaPorQualquerDiaDela() throws Exception {
+        String vespera = LocalDate.parse(dia()).minusDays(1) + "T08:00:00-03:00";
+        String fimDaFolga = LocalDate.parse(dia()).plusDays(7) + "T08:00:00-03:00";
+        Long ferias = cadastrarBloqueio(admin, bia, vespera, fimDaFolga);
+        Long reuniao = cadastrarBloqueio(admin, bia, naSegunda("09:30"), naSegunda("10:00"));
+        esperar(nina).andExpect(status().isCreated());
+
+        removerBloqueio(ferias);
+        assertThat(contar("SELECT count(*) FROM notificacao WHERE tipo = 'VAGA'")).as("a reunião ainda ocupa").isZero();
+
+        removerBloqueio(reuniao);
+        assertThat(contar("SELECT count(*) FROM notificacao WHERE tipo = 'VAGA' AND destinatario = 'nina@email.com'"))
+                .isEqualTo(1);
+    }
+
+    @Test
     void naoAvisaQuandoOServicoNaoCabeOuFoiDesativadoMasOCancelamentoVale() throws Exception {
         Long daJoana = agendar(joana, bia, corte, null, naSegunda("09:00"));
         esperar(nina).andExpect(status().isCreated());
@@ -216,6 +233,11 @@ class NotificacoesIT extends IntegracaoBase {
 
     private ResultActions acao(String token, Long id, String acao) throws Exception {
         return mvc.perform(post("/agendamentos/" + id + "/" + acao).header(HttpHeaders.AUTHORIZATION, bearer(token)));
+    }
+
+    private void removerBloqueio(Long id) throws Exception {
+        mvc.perform(delete("/profissionais/" + bia + "/bloqueios/" + id).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isNoContent());
     }
 
     private ResultActions esperar(String token) throws Exception {

@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { api, mensagemDe } from '../api'
 import { Porta } from '../componentes/Porta'
 import { useSessao } from '../sessao'
 
 export function CriarConta() {
   const { entrar } = useSessao()
+  // o link que o salão manda já traz o código
+  const [pedido] = useSearchParams()
+  const empresa = pedido.get('empresa') ?? ''
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
 
@@ -29,7 +32,7 @@ export function CriarConta() {
       <form onSubmit={enviar}>
         <div className="campo">
           <label htmlFor="codigoEmpresa">Código da empresa</label>
-          <input id="codigoEmpresa" name="codigoEmpresa" required autoCapitalize="none" aria-describedby="ajuda-codigo" />
+          <input id="codigoEmpresa" name="codigoEmpresa" required defaultValue={empresa} autoCapitalize="none" aria-describedby="ajuda-codigo" />
           <small id="ajuda-codigo">O salão informa. Exemplo: studio-aurora</small>
         </div>
         <div className="campo">
@@ -52,7 +55,7 @@ export function CriarConta() {
         {erro && <p className="erro" role="alert">{erro}</p>}
         <button className="botao" disabled={enviando}>{enviando ? 'Criando…' : 'Criar conta'}</button>
       </form>
-      <p>Já tem conta? <Link to="/entrar">Entrar</Link></p>
+      <p>Já tem conta? <Link to={`/entrar${empresa && `?empresa=${encodeURIComponent(empresa)}`}`}>Entrar</Link></p>
     </Porta>
   )
 }

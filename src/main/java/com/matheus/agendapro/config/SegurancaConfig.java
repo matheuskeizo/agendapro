@@ -43,6 +43,8 @@ public class SegurancaConfig {
                         // as regras por papel ficam aqui, no filtro, e não em anotações nos controllers
                         .requestMatchers("/usuarios", "/usuarios/**").hasRole(Papel.ADMIN.name())
                         .requestMatchers("/painel", "/auditoria").hasRole(Papel.ADMIN.name())
+                        .requestMatchers("/agenda")
+                        .hasAnyRole(Papel.ADMIN.name(), Papel.RECEPCAO.name(), Papel.PROFISSIONAL.name())
                         // a primeira regra que combina vale, então as específicas vêm antes das gerais
                         .requestMatchers(HttpMethod.GET, "/servicos", "/servicos/**").authenticated()
                         .requestMatchers("/servicos", "/servicos/**").hasRole(Papel.ADMIN.name())

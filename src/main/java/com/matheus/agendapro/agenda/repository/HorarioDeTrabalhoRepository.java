@@ -7,6 +7,8 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.matheus.agendapro.agenda.model.HorarioDeTrabalho;
 
@@ -25,4 +27,13 @@ public interface HorarioDeTrabalhoRepository extends JpaRepository<HorarioDeTrab
 
     List<HorarioDeTrabalho> findByEmpresaIdAndProfissionalIdAndDiaDaSemanaOrderByHoraInicio(
             Long empresaId, Long profissionalId, short diaDaSemana);
+
+    /** profissionalId nulo traz a equipe inteira. */
+    @Query("""
+            select h from HorarioDeTrabalho h
+            where h.empresaId = :empresaId and (:profissionalId is null or h.profissionalId = :profissionalId)
+            order by h.profissionalId, h.diaDaSemana, h.horaInicio
+            """)
+    List<HorarioDeTrabalho> daAgenda(
+            @Param("empresaId") Long empresaId, @Param("profissionalId") Long profissionalId);
 }

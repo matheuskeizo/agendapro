@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { mensagemDe } from '../api'
 import { Experimentar } from '../componentes/Experimentar'
 import { Porta } from '../componentes/Porta'
 import { useSessao } from '../sessao'
 
 export function Entrar() {
-  const { entrar } = useSessao()
+  const { entrar, expirou } = useSessao()
+  const [pedido] = useSearchParams()
+  const empresa = pedido.get('empresa') ?? ''
   const demonstracao = import.meta.env.VITE_DEMONSTRACAO === 'true'
   const Titulo = demonstracao ? 'h2' : 'h1'
   const [erro, setErro] = useState('')
@@ -29,10 +31,11 @@ export function Entrar() {
     <Porta>
       {demonstracao && <Experimentar />}
       <Titulo>Entrar na agenda</Titulo>
+      {expirou && <p role="status">Sua sessão terminou. Entre de novo para continuar de onde parou.</p>}
       <form onSubmit={enviar}>
         <div className="campo">
           <label htmlFor="empresa">Código da empresa</label>
-          <input id="empresa" name="empresa" required autoCapitalize="none" autoComplete="organization" placeholder="studio-aurora" />
+          <input id="empresa" name="empresa" required defaultValue={empresa} autoCapitalize="none" autoComplete="organization" placeholder="studio-aurora" />
         </div>
         <div className="campo">
           <label htmlFor="email">E-mail</label>
@@ -46,7 +49,7 @@ export function Entrar() {
         <button className="botao" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
       </form>
       {!demonstracao && <p><Link to="/esqueci-a-senha">Esqueci a senha</Link></p>}
-      <p>É cliente e ainda não tem conta? <Link to="/criar-conta">Criar conta</Link></p>
+      <p>É cliente e ainda não tem conta? <Link to={`/criar-conta${empresa && `?empresa=${encodeURIComponent(empresa)}`}`}>Criar conta</Link></p>
       <p>Quer usar no seu negócio? <Link to="/criar-empresa">Criar empresa</Link></p>
     </Porta>
   )

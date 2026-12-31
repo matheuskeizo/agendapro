@@ -1,5 +1,5 @@
 import { createContext, use, useEffect, useState, type ReactNode } from 'react'
-import { acessosDaDemonstracao, api, guardaDoToken, type Eu, type Papel } from './api'
+import { acessosDaDemonstracao, api, ErroDaApi, guardaDoToken, type Eu, type Papel } from './api'
 
 interface Sessao {
   /** undefined enquanto confere o token guardado; null sem login. */
@@ -7,6 +7,8 @@ interface Sessao {
   entrar: (codigoEmpresa: string, email: string, senha: string) => Promise<void>
   experimentar: () => Promise<void>
   verComo: (papel: Papel) => Promise<void>
+  /** A última sessão acabou sozinha, sem a pessoa sair. */
+  expirou: boolean
   sair: () => void
 }
 
@@ -15,14 +17,29 @@ const Contexto = createContext<Sessao | null>(null)
 export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   const [eu, setEu] = useState<Eu | null | undefined>(() => (guardaDoToken.ler() ? undefined : null))
 
+  const [expirou, setExpirou] = useState(false)
+
   function sair() {
     guardaDoToken.apagar()
     setEu(null)
+    setExpirou(false)
   }
 
   useEffect(() => {
-    guardaDoToken.quandoExpirar(sair)
-    if (guardaDoToken.ler()) api.buscar<Eu>('/me').then(setEu, sair)
+    guardaDoToken.quandoExpirar(() => {
+      sair()
+      setExpirou(true)
+    })
+    let novaTentativa: ReturnType<typeof setTimeout>
+    function conferir() {
+      if (!guardaDoToken.ler()) return
+      // servidor fora do ar não é motivo para desconectar: o 401 já saiu por quandoExpirar
+      api.buscar<Eu>('/me').then(setEu, (erro) => {
+        if (!(erro instanceof ErroDaApi && erro.status === 401)) novaTentativa = setTimeout(conferir, 3_000)
+      })
+    }
+    conferir()
+    return () => clearTimeout(novaTentativa)
   }, [])
 
   async function entrar(codigoEmpresa: string, email: string, senha: string) {
@@ -47,7 +64,7 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
     await api.buscar<Eu>('/me').then(setEu, sair)
   }
 
-  return <Contexto value={{ eu, entrar, experimentar, verComo, sair }}>{children}</Contexto>
+  return <Contexto value={{ eu, expirou, entrar, experimentar, verComo, sair }}>{children}</Contexto>
 }
 
 // oxlint-disable-next-line react/only-export-components

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { api, ErroDaApi, mensagemDe } from '../api'
-import { escreverDia, hojeEm, hora, semanaDe, somarDias } from '../datas'
+import { escreverDia, hojeEm, hora } from '../datas'
 import { useEu } from '../sessao'
 import { useBusca } from '../useBusca'
+import { Semana } from './Semana'
 
 interface Props {
   profissionalId: number
@@ -30,19 +31,7 @@ export function EscolherHorario({ profissionalId, servicoId, diaInicial, versao,
 
   return (
     <div className="escolher-horario">
-      <div className="semana" role="group" aria-label="Dia">
-        <button type="button" className="semana-passo" aria-label="Semana anterior"
-          disabled={semanaDe(dia)[0] <= hoje} onClick={() => trocarDia(somarDias(dia, -7))}>‹</button>
-        {semanaDe(dia).map((d) => (
-          <button key={d} type="button" className="semana-dia" aria-pressed={d === dia} disabled={d < hoje}
-            aria-label={escreverDia(d, { weekday: 'long', day: 'numeric', month: 'long' })} onClick={() => trocarDia(d)}>
-            <span>{escreverDia(d, { weekday: 'short' }).replace('.', '')}</span>
-            <b>{Number(d.slice(8))}</b>
-          </button>
-        ))}
-        <button type="button" className="semana-passo" aria-label="Próxima semana"
-          onClick={() => trocarDia(somarDias(dia, 7))}>›</button>
-      </div>
+      <Semana rotulo="Dia" dia={dia} hoje={hoje} minimo={hoje} aoTrocar={trocarDia} />
       <p className="escolher-dia">{escreverDia(dia, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
 
       <div aria-live="polite">

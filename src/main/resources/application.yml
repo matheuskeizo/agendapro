@@ -32,6 +32,9 @@ server:
   # atrás de um proxy, o endereço de quem chama vem no X-Forwarded-For. O Tomcat só acredita nele quando a
   # conexão chega da rede interna
   forward-headers-strategy: native
+  # a agenda da semana é um JSON repetitivo: vai bem menor pela rede
+  compression:
+    enabled: true
 
 agendapro:
   seguranca:

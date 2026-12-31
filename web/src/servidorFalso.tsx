@@ -24,6 +24,7 @@ beforeEach(() => {
     'GET /profissionais': () => pagina([BIA]),
     'GET /profissionais/10/horarios': () => pagina([]),
     'GET /profissionais/10/bloqueios': () => pagina([]),
+    'GET /agenda': () => ({ corpo: { expedientes: [], bloqueios: [] } }),
     'GET /usuarios': () => pagina([]),
     'GET /clientes': () => pagina([]),
     'GET /agendamentos': () => pagina([]),

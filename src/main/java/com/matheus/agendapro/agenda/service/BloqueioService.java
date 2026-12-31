@@ -16,6 +16,7 @@ import com.matheus.agendapro.agenda.model.Bloqueio;
 import com.matheus.agendapro.agenda.repository.BloqueioRepository;
 import com.matheus.agendapro.agendamento.model.StatusDoAgendamento;
 import com.matheus.agendapro.agendamento.repository.AgendamentoRepository;
+import com.matheus.agendapro.agendamento.service.EsperaService;
 import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.auth.UsuarioLogado;
 import com.matheus.agendapro.profissional.model.Profissional;
@@ -40,19 +41,22 @@ public class BloqueioService {
     private final AcessoAoProfissional acesso;
     private final Clock relogio;
     private final AuditoriaService auditoria;
+    private final EsperaService espera;
 
     public BloqueioService(
             BloqueioRepository bloqueios,
             AgendamentoRepository agendamentos,
             ProfissionalRepository profissionais,
             AcessoAoProfissional acesso,
-            Clock relogio, AuditoriaService auditoria) {
+            Clock relogio, AuditoriaService auditoria,
+            EsperaService espera) {
         this.bloqueios = bloqueios;
         this.agendamentos = agendamentos;
         this.profissionais = profissionais;
         this.acesso = acesso;
         this.relogio = relogio;
         this.auditoria = auditoria;
+        this.espera = espera;
     }
 
     /** de e ate são opcionais, mas andam juntos: com eles, só vêm os bloqueios que cruzam o período. */
@@ -103,6 +107,7 @@ public class BloqueioService {
                 .orElseThrow(RecursoNaoEncontradoException::bloqueio);
         bloqueios.delete(bloqueio);
         auditoria.registrar("Removeu o bloqueio de " + descrever(profissional, bloqueio));
+        espera.avisarVaga(logado.empresaId(), profissionalId, null, bloqueio.getInicio(), bloqueio.getFim());
     }
 
     private String descrever(Profissional profissional, Bloqueio bloqueio) {

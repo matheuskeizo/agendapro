@@ -38,6 +38,7 @@ import com.matheus.agendapro.agenda.model.Bloqueio;
 import com.matheus.agendapro.agenda.repository.BloqueioRepository;
 import com.matheus.agendapro.agendamento.model.StatusDoAgendamento;
 import com.matheus.agendapro.agendamento.repository.AgendamentoRepository;
+import com.matheus.agendapro.agendamento.service.EsperaService;
 import com.matheus.agendapro.auditoria.service.AuditoriaService;
 import com.matheus.agendapro.auth.UsuarioLogado;
 import com.matheus.agendapro.profissional.repository.ProfissionalRepository;
@@ -73,7 +74,7 @@ class BloqueioServiceTest {
     @BeforeEach
     void configurar() {
         service = new BloqueioService(bloqueios, agendamentos, profissionais, acesso, Clock.fixed(AGORA, ZoneOffset.UTC),
-                mock(AuditoriaService.class));
+                mock(AuditoriaService.class), mock(EsperaService.class));
         lenient().when(acesso.exigirEscritaNaAgenda(any(), eq(PROFISSIONAL_ID)))
                 .thenReturn(ModelosDeTeste.profissional(PROFISSIONAL_ID, EMPRESA_ID, "Bia Lima", null));
     }

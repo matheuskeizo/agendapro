@@ -18,15 +18,15 @@ export function Casca({ children }: { children: ReactNode }) {
     <>
       <a className="pular" href="#conteudo">Pular para o conteúdo</a>
       {acessosDaDemonstracao.ler() && (
-        <div className="faixa-demonstracao">
-          <span>Demonstração com dados fictícios. Este salão é só seu: pode mexer à vontade.</span>
+        <aside className="faixa-demonstracao" aria-label="Demonstração">
+          <span>Demonstração: os dados são fictícios e o salão é só seu.</span>
           <label>
             Ver como{' '}
             <select value={eu.papel} onChange={(e) => void verComo(e.target.value as Papel)}>
               {Object.entries(NOME_DO_PAPEL).map(([papel, nome]) => <option key={papel} value={papel}>{nome}</option>)}
             </select>
           </label>
-        </div>
+        </aside>
       )}
       <header className="topo">
         <strong className="topo-empresa">{eu.empresa.nome}</strong>
@@ -54,7 +54,7 @@ export function Casca({ children }: { children: ReactNode }) {
         </nav>
         <div className="topo-pessoa">
           <Link to="/minha-conta" title="Minha conta">
-            {eu.nome}
+            <span>{eu.nome}</span>
             <small>{NOME_DO_PAPEL[eu.papel]}</small>
           </Link>
           <button type="button" className="botao-texto" onClick={sair}>Sair</button>

@@ -86,6 +86,7 @@ input:read-only:not([type='radio'], [type='checkbox']) { background: var(--fundo
 input[type='checkbox'] { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--tinta); }
 
 /* topo */
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pular { position: absolute; left: -999px; }
 .pular:focus { left: 1rem; top: 0.5rem; z-index: 10; background: var(--papel); padding: 0.5rem; }
 .topo { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 2rem; padding: 0.7rem 1.5rem; background: var(--tinta); color: #fff; }
@@ -95,7 +96,8 @@ input[type='checkbox'] { width: 1.15rem; height: 1.15rem; margin: 0; accent-colo
 .topo nav a:hover { color: #fff; }
 .topo nav a.active { background: #3a356b; color: #fff; }
 .topo-pessoa { display: flex; align-items: center; gap: 1rem; margin-left: auto; line-height: 1.2; }
-.topo-pessoa a { color: inherit; }
+.topo-pessoa a { display: grid; color: inherit; text-decoration: none; }
+.topo-pessoa a span { text-decoration: underline; text-underline-offset: 3px; }
 .topo-pessoa small { display: block; color: #c2bfdd; }
 .topo .botao-texto { color: #fff; }
 .topo :focus-visible { outline-color: #fff; }
@@ -111,10 +113,13 @@ input[type='checkbox'] { width: 1.15rem; height: 1.15rem; margin: 0; accent-colo
 .agenda-topo p { color: var(--tinta-suave); }
 .agenda-navegacao { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 .agenda-navegacao .semana { flex: 0 1 32rem; }
-.agenda-navegacao input { width: auto; }
+.agenda-navegacao :is(input, select) { width: auto; }
+.alternar { display: flex; padding: 0.2rem; border-radius: 0.6rem; background: #dbe0e9; }
+.alternar button { min-height: 2.35rem; padding: 0.25rem 0.9rem; border: 0; border-radius: 0.45rem; background: none; font-weight: 500; }
+.alternar button[aria-pressed='true'] { background: var(--papel); font-weight: 600; box-shadow: 0 1px 2px rgb(30 27 58 / 0.25); }
 
 .semana { display: grid; grid-template-columns: 2.25rem repeat(7, 1fr) 2.25rem; gap: 0.25rem; }
-.semana button { min-height: 3.25rem; padding: 0.25rem 0; border: 0; border-radius: 0.6rem; background: none; }
+.semana button { position: relative; min-height: 3.25rem; padding: 0.25rem 0; border: 0; border-radius: 0.6rem; background: none; }
 .semana button:hover:not(:disabled, [aria-pressed='true']) { background: #dbe0e9; }
 .semana button:disabled { opacity: 0.4; }
 .semana-dia { display: grid; place-content: center; line-height: 1.15; }
@@ -126,7 +131,7 @@ input[type='checkbox'] { width: 1.15rem; height: 1.15rem; margin: 0; accent-colo
 .semana-passo { font-size: 1.5rem; }
 
 .quadro { overflow: auto; max-height: calc(100dvh - 6rem); border-radius: 0.75rem; background: var(--papel); border: 1px solid var(--linha); }
-.quadro-grade { display: grid; grid-template-columns: 3.75rem repeat(var(--colunas), minmax(10.5rem, 1fr)); }
+.quadro-grade { display: grid; grid-template-columns: 3.75rem repeat(var(--colunas), minmax(9rem, 1fr)); }
 .quadro-canto, .quadro-nome { position: sticky; top: 0; z-index: 3; background: var(--papel); }
 .quadro-canto { left: 0; z-index: 4; }
 .quadro-nome { padding: 0.65rem 0.75rem; font-size: 1.05rem; box-shadow: inset 0 0.35rem var(--cor); padding-top: 1rem; border-left: 1px solid var(--linha); }
@@ -147,6 +152,9 @@ input[type='checkbox'] { width: 1.15rem; height: 1.15rem; margin: 0; accent-colo
 }
 .ficha b { font-size: 0.95rem; }
 .ficha :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* serviço de menos de 30 minutos: nome e hora na mesma linha */
+.ficha[data-curta] { display: flex; gap: 0.4rem; align-items: center; padding-block: 0; }
+.ficha[data-curta] b { font-size: inherit; }
 .ficha:hover { filter: brightness(1.12); }
 .ficha:focus-visible { z-index: 1; }
 .ficha[data-status='CONCLUIDO'], .ficha[data-status='FALTOU'] { background: color-mix(in srgb, var(--cor) 14%, white); color: var(--tinta); border-color: var(--cor); }
@@ -290,7 +298,17 @@ legend { padding: 0; margin-bottom: 0.5rem; font-family: var(--titulo); font-siz
   .expediente-trilho { display: none; }
   .painel-trilho { display: none; }
   h1 { font-size: 1.6rem; }
-  .topo { padding: 0.6rem 1rem; }
-  .topo nav { order: 3; flex-basis: 100%; flex-wrap: wrap; margin-inline: -0.5rem; gap: 0; }
-  .topo nav a { padding-inline: 0.6rem; }
+  .topo { padding: 0.5rem 1rem 0.35rem; row-gap: 0.25rem; }
+  .topo-pessoa small { display: none; }
+  /* uma linha só: em telas bem estreitas, ela rola de lado */
+  .topo nav { order: 3; flex-basis: 100%; min-width: 0; margin-inline: -0.6rem; gap: 0; overflow-x: auto; scrollbar-width: none; }
+  .topo nav a { padding: 0.65rem 0.3rem; font-size: 0.86rem; white-space: nowrap; }
+  .topo nav a:focus-visible { outline-offset: -3px; }
+  .faixa-demonstracao { flex-wrap: nowrap; padding: 0.35rem 1rem; font-size: 0.85rem; line-height: 1.3; }
+  .faixa-demonstracao label { flex-shrink: 0; }
+  .agenda-navegacao .semana { flex-basis: 100%; }
+  .agenda-navegacao { gap: 0.5rem; }
+  .agenda-navegacao .botao-claro { padding-inline: 0.65rem; }
+  .agenda-navegacao input { padding-inline: 0.4rem; font-size: 0.9rem; }
+  .alternar button { padding-inline: 0.6rem; }
 }

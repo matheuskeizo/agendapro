@@ -4,22 +4,36 @@ import { FormCliente } from '../componentes/FormCliente'
 import { Janela } from '../componentes/Janela'
 import { Paginas } from '../componentes/Paginas'
 import { telefone } from '../datas'
+import { useEu } from '../sessao'
 import { useBusca } from '../useBusca'
 
 export function Clientes() {
+  const { empresa } = useEu()
   const [texto, setTexto] = useState('')
   const [pagina, setPagina] = useState(0)
   const [aberto, setAberto] = useState<Cliente | 'novo' | null>(null)
   const [aviso, setAviso] = useState('')
   const caminho = `/clientes?busca=${encodeURIComponent(texto.trim())}&pagina=${pagina}&tamanho=20`
-  const clientes = useBusca(caminho, () => api.buscar<Pagina<Cliente>>(caminho))
+  const clientes = useBusca(caminho, () => api.buscar<Pagina<Cliente>>(caminho), 250)
   const { conteudo = [], totalPaginas = 0 } = clientes.dados ?? {}
+
+  async function copiarLink() {
+    const link = `${location.origin}/criar-conta?empresa=${empresa.codigo}`
+    // sem permissão para a área de transferência, mostra o link para copiar à mão
+    setAviso(await navigator.clipboard.writeText(link).then(
+      () => 'Link copiado. Quem abrir cria a própria conta e marca sozinho.',
+      () => `Copie o link: ${link}`,
+    ))
+  }
 
   return (
     <div className="cadastro">
       <div className="cadastro-topo">
         <h1>Clientes</h1>
-        <button type="button" className="botao" onClick={() => setAberto('novo')}>Novo cliente</button>
+        <div className="acoes">
+          <button type="button" className="botao-claro" onClick={copiarLink}>Copiar link de cadastro</button>
+          <button type="button" className="botao" onClick={() => setAberto('novo')}>Novo cliente</button>
+        </div>
       </div>
       <input type="search" aria-label="Buscar pelo nome" placeholder="Buscar pelo nome" autoComplete="off" value={texto}
         onChange={(e) => { setTexto(e.target.value); setPagina(0) }} />

@@ -10,7 +10,7 @@ export function Historico() {
   const [texto, setTexto] = useState('')
   const [pagina, setPagina] = useState(0)
   const caminho = `/auditoria?busca=${encodeURIComponent(texto.trim())}&pagina=${pagina}&tamanho=50`
-  const historico = useBusca(caminho, () => api.buscar<Pagina<Registro>>(caminho))
+  const historico = useBusca(caminho, () => api.buscar<Pagina<Registro>>(caminho), 250)
   const { conteudo = [], totalPaginas = 0 } = historico.dados ?? {}
   const dia = (instante: string) => new Date(instante).toLocaleDateString('pt-BR', { timeZone: fuso })
 
@@ -28,7 +28,7 @@ export function Historico() {
       <ul className="linhas">
         {conteudo.map((r) => (
           <li key={r.id}>
-            <span className="linha-texto"><b>{r.descricao}</b><span>{r.quem}</span></span>
+            <span className="linha-texto"><b>{r.descricao.replaceAll('R$ ', 'R$\u00a0')}</b><span>{r.quem}</span></span>
             <time className="linha-valor" dateTime={r.em}>{dia(r.em)} {hora(r.em, fuso)}</time>
           </li>
         ))}

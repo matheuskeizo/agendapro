@@ -11,7 +11,9 @@ import com.matheus.agendapro.agendamento.model.Espera;
 /** Todo método recebe o empresaId: nenhuma consulta olha a espera de outra empresa. */
 public interface EsperaRepository extends JpaRepository<Espera, Long> {
 
-    List<Espera> findByEmpresaIdAndProfissionalIdAndDiaOrderById(Long empresaId, Long profissionalId, LocalDate dia);
+    /** De primeiro a ultimo, os dois dias incluídos. */
+    List<Espera> findByEmpresaIdAndProfissionalIdAndDiaBetweenOrderById(
+            Long empresaId, Long profissionalId, LocalDate primeiro, LocalDate ultimo);
 
     List<Espera> findByEmpresaIdAndClienteIdAndDiaGreaterThanEqualOrderByDiaAscIdAsc(
             Long empresaId, Long clienteId, LocalDate dia);

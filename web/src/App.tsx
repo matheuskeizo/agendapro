@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import type { Papel } from './api'
 import { Casca } from './componentes/Casca'
@@ -22,6 +22,13 @@ import { useSessao } from './sessao'
 
 const EQUIPE: Papel[] = ['ADMIN', 'RECEPCAO', 'PROFISSIONAL']
 
+const TITULOS: Record<string, string> = {
+  entrar: 'Entrar', 'criar-conta': 'Criar conta', 'criar-empresa': 'Criar empresa',
+  'esqueci-a-senha': 'Esqueci a senha', 'nova-senha': 'Nova senha', agenda: 'Agenda', clientes: 'Clientes',
+  servicos: 'Serviços', equipe: 'Equipe', 'meu-expediente': 'Meu expediente', painel: 'Painel',
+  historico: 'Histórico', 'minha-conta': 'Minha conta', 'meus-horarios': 'Meus horários', marcar: 'Marcar horário',
+}
+
 const inicioDe = (papel: Papel) => (papel === 'CLIENTE' ? '/meus-horarios' : '/agenda')
 
 /** Só conforto: leva cada papel à tela certa. Quem protege os dados é a API. */
@@ -43,6 +50,13 @@ function SemLogin({ children }: { children: ReactNode }) {
 }
 
 export function App() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const titulo = TITULOS[pathname.split('/')[1]]
+    document.title = titulo ? `${titulo} | AgendaPro` : 'AgendaPro'
+    document.documentElement.scrollTop = 0
+  }, [pathname])
+
   return (
     <Routes>
       <Route path="/entrar" element={<SemLogin><Entrar /></SemLogin>} />

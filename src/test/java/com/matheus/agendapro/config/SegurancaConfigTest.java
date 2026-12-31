@@ -207,6 +207,7 @@ class SegurancaConfigTest {
         new Regra("POST", "/espera", SO_CLIENTE),
         new Regra("DELETE", "/espera/1", SO_CLIENTE),
 
+        new Regra("GET", "/agenda", EQUIPE),
         new Regra("GET", "/painel", SO_ADMIN),
         new Regra("GET", "/auditoria", SO_ADMIN),
 
@@ -407,7 +408,7 @@ class SegurancaConfigTest {
         }
 
         @GetMapping({"/actuator/health", "/actuator/info", "/actuator/env", "/empresas", "/auth/login",
-                "/auth/cadastro", "/qualquer-coisa", "/painel", "/auditoria", "/usuarios", "/usuarios/1"})
+                "/auth/cadastro", "/qualquer-coisa", "/agenda", "/painel", "/auditoria", "/usuarios", "/usuarios/1"})
         String ok() {
             return "ok";
         }

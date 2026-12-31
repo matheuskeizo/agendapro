@@ -6,7 +6,7 @@ import { Campo, Marcador } from '../componentes/Campo'
 import { Expediente } from '../componentes/Expediente'
 import { Folgas } from '../componentes/Folgas'
 import { Secao } from '../componentes/Secao'
-import { dinheiro } from '../datas'
+import { dinheiro, duracao } from '../datas'
 import { useBusca } from '../useBusca'
 import { useEnvio } from '../useEnvio'
 import { CamposDeLogin } from './Equipe'
@@ -108,7 +108,7 @@ function ServicosQueFaz({ profissional, servicos, aoSalvar }: Parte & { servicos
               <label key={s.id} className="opcao">
                 <input type="checkbox" name="servico" value={s.id} defaultChecked={profissional.servicoIds.includes(s.id)} />
                 <span>{s.nome}</span>
-                <small>{s.duracaoMinutos} min, {dinheiro(s.preco)}{!s.ativo && ' (desativado)'}</small>
+                <small>{duracao(s.duracaoMinutos)}, {dinheiro(s.preco)}{!s.ativo && ' (desativado)'}</small>
               </label>
             ))}
           </div>

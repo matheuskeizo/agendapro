@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, type Servico } from '../api'
 import { Campo, Marcador } from '../componentes/Campo'
 import { Janela } from '../componentes/Janela'
-import { dinheiro } from '../datas'
+import { dinheiro, duracao } from '../datas'
 import { useBusca } from '../useBusca'
 import { useEnvio } from '../useEnvio'
 
@@ -25,7 +25,7 @@ export function Servicos() {
         {servicos.dados?.map((s) => (
           <li key={s.id}>
             <button type="button" className="linha-botao" onClick={() => setAberto(s)}>
-              <span className="linha-texto"><b>{s.nome}</b><span>{s.duracaoMinutos} min</span></span>
+              <span className="linha-texto"><b>{s.nome}</b><span>{duracao(s.duracaoMinutos)}</span></span>
               {!s.ativo && <span className="etiqueta">Desativado</span>}
               <span className="linha-valor">{dinheiro(s.preco)}</span>
             </button>

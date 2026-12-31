@@ -38,6 +38,23 @@ services:
     envVars:
       - key: VITE_DEMONSTRACAO
         value: "true"
+    headers:
+      # o nome destes arquivos muda quando o conteúdo muda, então podem ficar guardados
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      # só roda o que vem do próprio endereço, e ninguém abre a agenda dentro de outra página.
+      # data: nas fontes porque o Vite embute no CSS as que têm menos de 4 kB
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      # o link de senha nova traz um código no endereço: ele não pode vazar para outros sites
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
     routes:
       # o navegador fala só com o endereço das telas, então a API não precisa liberar CORS.
       # Este destino recebe as senhas de login: tem de ser a sua API. Nomes comuns já são de outras pessoas no Render
